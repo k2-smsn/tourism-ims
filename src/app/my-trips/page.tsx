@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { listOwnTrips, type BookingView } from '@/modules/bookings';
+import { listOwnQuotations } from '@/modules/quotations';
 import { today } from '@/platform/clock';
 import { plural, showDates } from '@/platform/words';
 import { ButtonLink } from '@/ui/button';
-import { Empty, Panel } from '@/ui/panel';
+import { Empty, LineLink, Lines, Panel } from '@/ui/panel';
 import { Scene } from '@/ui/scene';
 import { Status } from '@/ui/status';
-import { bookingStates } from '../_lib/labels';
+import { bookingStates, quotationStates } from '../_lib/labels';
 import { requirePageFor } from '../_lib/session';
 import { PageTitle, SignedInFrame } from '../_parts/signed-in-frame';
 
@@ -15,7 +16,9 @@ export const metadata: Metadata = { title: 'My trips' };
 
 export default async function MyTripsPage() {
   const actor = await requirePageFor('trips.own');
-  const trips = await listOwnTrips(actor);
+  const [trips, quotations] = await Promise.all([listOwnTrips(actor), listOwnQuotations(actor)]);
+  // An accepted price lives on as a trip.
+  const asked = quotations.filter(({ state }) => state !== 'accepted').slice(0, 10);
   const coming = trips.filter((trip) => ['pending', 'confirmed'].includes(trip.status) && trip.endsOn >= today());
   const other = trips.filter((trip) => !coming.includes(trip)).reverse();
   return (
@@ -35,6 +38,27 @@ export default async function MyTripsPage() {
         </Panel>
       ) : (
         <TripCards trips={coming} />
+      )}
+      {asked.length > 0 && (
+        <section className="mt-14 max-w-3xl">
+          <Panel title="Prices you asked for">
+            <Lines>
+              {asked.map((quotation) => (
+                <LineLink key={quotation.id} href={`/my-trips/quotations/${quotation.id}`}>
+                  <span className="flex flex-wrap items-center justify-between gap-3">
+                    <span>
+                      <span className="block font-semibold">{quotation.service.name}</span>
+                      <span className="block text-[0.9375rem] text-soft">
+                        {showDates(quotation.startsOn, quotation.endsOn)}, {plural(quotation.people, 'person', 'people')}
+                      </span>
+                    </span>
+                    <Status tone={quotationStates[quotation.state].tone}>{quotationStates[quotation.state].label}</Status>
+                  </span>
+                </LineLink>
+              ))}
+            </Lines>
+          </Panel>
+        </section>
       )}
       {other.length > 0 && (
         <section className="mt-14">

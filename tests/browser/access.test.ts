@@ -9,6 +9,8 @@ const pages: Record<string, Role[]> = {
   '/staff/accounts': ['administrator'],
   '/staff/audit': ['administrator', 'manager'],
   '/staff/bookings': ['manager', 'travel_staff'],
+  // This page starts from a customer. The first one is part of the example data.
+  '/staff/bookings/new?customer=1': ['travel_staff'],
   '/staff/customers': ['manager', 'travel_staff', 'accounting'],
   '/staff/departures': ['manager', 'travel_staff'],
   '/staff/employees': ['manager'],
@@ -17,6 +19,7 @@ const pages: Record<string, Role[]> = {
   '/staff/leave': ['travel_staff', 'accounting', 'tour_guide'],
   '/staff/payments': ['manager', 'accounting'],
   '/staff/permissions': ['administrator'],
+  '/staff/quotations': ['manager', 'travel_staff'],
   '/staff/services': ['manager', 'travel_staff'],
   '/staff/settings': ['administrator'],
 };
@@ -30,7 +33,8 @@ test('every page is listed here', async () => {
     // A page of one record needs a number, and has its own tests.
     .filter((file) => !file.includes('[id]'))
     .map((file) => file.replace(/\/page\.tsx$/, '').replace(/\/\([^)]+\)/g, '') || '/');
-  expect(found.sort()).toEqual([...Object.keys(pages), ...publicPages].sort());
+  const listed = Object.keys(pages).map((path) => path.replace(/\?.*/, ''));
+  expect(found.sort()).toEqual([...listed, ...publicPages].sort());
 });
 
 test('a visitor is asked to sign in', async ({ page }) => {
@@ -55,7 +59,7 @@ for (const role of ROLES) {
     // The menu shows exactly the pages that open.
     await page.goto('/account');
     const links = await page.locator('aside nav a').evaluateAll((all) => all.map((link) => link.getAttribute('href') ?? ''));
-    const own = Object.keys(pages).filter((path) => path !== '/account' && pages[path]?.includes(role));
+    const own = Object.keys(pages).filter((path) => path !== '/account' && !path.includes('?') && pages[path]?.includes(role));
     // The first link is the name of the agency, which goes to the start page of the role.
     expect(links.slice(1).sort()).toEqual(['/account', ...own].sort());
   });

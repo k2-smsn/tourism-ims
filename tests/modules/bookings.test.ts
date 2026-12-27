@@ -125,7 +125,7 @@ attackActions(
       accepts: { answer: fitsText(300) },
     },
   },
-  ['bookingsByIds', 'bookingsOfDepartures', 'onDepartureCancelled', 'onInvoiceChanged', 'releaseUnpaidBookings'],
+  ['bookingsByIds', 'bookingsOfDepartures', 'createBooking', 'onDepartureCancelled', 'onInvoiceChanged', 'releaseUnpaidBookings'],
 );
 
 describe('booking a trip', () => {

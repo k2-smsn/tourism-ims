@@ -33,9 +33,9 @@ export default async function TripPage({ params }: PageProps<'/trips/[id]'>) {
             <p className="mt-6 max-w-2xl whitespace-pre-line text-lg">{service.description}</p>
           </div>
           <div className="grid gap-8">
-            {service.price !== null && (service.kind !== 'scheduled' || departures.some((departure) => departure.seatsTaken < departure.seats)) && (
+            {(service.kind !== 'scheduled' || departures.some((departure) => departure.seatsTaken < departure.seats)) && (
               <ButtonLink href={`/trips/${service.id}/book`} prefetch={false}>
-                Book this trip
+                {service.price === null ? 'Ask for a price' : 'Book this trip'}
               </ButtonLink>
             )}
             <Panel>

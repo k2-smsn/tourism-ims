@@ -3,6 +3,7 @@ import type { DocumentKind, Scene, ServiceKind, TaskKind } from '@/modules/catal
 import type { DepartureStatus } from '@/modules/departures';
 import type { Leave } from '@/modules/employees';
 import type { ProofStatus } from '@/modules/payment-proofs';
+import type { QuotationState } from '@/modules/quotations';
 import type { Tone } from '@/ui/status';
 
 // How states and kinds are written for people, in one place, so a word means the same on every page.
@@ -40,6 +41,13 @@ export const requestStates: Record<ChangeRequest['status'], Label> = {
   pending: { tone: 'waiting', label: 'Waiting for an answer' },
   approved: { tone: 'good', label: 'Done' },
   rejected: { tone: 'bad', label: 'Not possible' },
+};
+export const quotationStates: Record<QuotationState, Label> = {
+  requested: { tone: 'waiting', label: 'Waiting for a price' },
+  sent: { tone: 'good', label: 'Price sent' },
+  expired: { tone: 'over', label: 'Price expired' },
+  accepted: { tone: 'good', label: 'Accepted' },
+  declined: { tone: 'bad', label: 'Declined' },
 };
 export const proofStates: Record<ProofStatus, Label> = {
   pending: { tone: 'waiting', label: 'Being checked' },

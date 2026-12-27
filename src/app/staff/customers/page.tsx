@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { findCustomer, listCustomers, type Customer } from '@/modules/customers';
 import { plural, showDay } from '@/platform/words';
+import { ButtonLink } from '@/ui/button';
 import { Field, TextArea } from '@/ui/field';
 import { Empty, Facts, LineLink, Lines, Panel, PanelBody } from '@/ui/panel';
 import { Sheet } from '@/ui/sheet';
@@ -38,7 +39,7 @@ export default async function CustomersPage({ searchParams }: PageProps<'/staff/
       <SplitView
         back={withQuery(path, query, { id: '' })}
         empty="Choose a customer to see their details."
-        detail={chosen && <CustomerDetail customer={chosen} manages={manages} />}
+        detail={chosen && <CustomerDetail customer={chosen} manages={manages} books={actor.permissions.has('bookings.manage')} />}
         list={
           <>
             <SearchBox path={path} query={query} label="Search name, email or phone" />
@@ -85,7 +86,7 @@ function CustomerFields({ customer }: { customer?: Customer }) {
   );
 }
 
-function CustomerDetail({ customer, manages }: { customer: Customer; manages: boolean }) {
+function CustomerDetail({ customer, manages, books }: { customer: Customer; manages: boolean; books: boolean }) {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
@@ -108,6 +109,13 @@ function CustomerDetail({ customer, manages }: { customer: Customer; manages: bo
           ]}
         />
       </Panel>
+      {books && (
+        <div>
+          <ButtonLink href={`/staff/bookings/new?customer=${customer.id}`} size="small">
+            Book a trip for them
+          </ButtonLink>
+        </div>
+      )}
       {customer.note && (
         <Panel title="Note for staff">
           <PanelBody>

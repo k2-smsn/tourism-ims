@@ -1,0 +1,209 @@
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { listOwnTrips } from '@/modules/bookings';
+import { publishService } from '@/modules/catalog';
+import { addCustomer } from '@/modules/customers';
+import * as quotations from '@/modules/quotations';
+import {
+  acceptQuotation, askForCustomer, askForQuotation, declineQuotation, findOwnQuotation, findQuotation, listOwnQuotations, listQuotations,
+  sendQuotation,
+} from '@/modules/quotations';
+import { attackActions, fitsText, madeUpId } from '../support/attacks';
+import { addTrip, comingDay, manager } from '../support/shop';
+import { addPerson, daysLater, one, outcomeOf, refusalOf, whileChanging, type TestPerson } from '../support/world';
+
+let desk: Promise<TestPerson> | undefined;
+const staff = () => (desk ??= addPerson('travel_staff'));
+const wishes = async (inDays = 40) => ({
+  serviceId: await addTrip('on_request'), startsOn: comingDay(inDays), days: '4', people: '12', wishes: 'A quiet beach\nand a cook',
+});
+const offer = { amount: '96,000', plan: 'Day one: the boat.\nDay two: nothing.' };
+const newCustomer = async () => addCustomer(await staff(), { name: 'Benito Luna', email: '', phone: '0900 555 0142', address: '', note: '' });
+
+// Customers ask for themselves, and staff ask for somebody without an account.
+async function asked(actor: TestPerson, inDays = 40): Promise<number> {
+  if (actor.role === 'customer') return askForQuotation(actor, await wishes(inDays));
+  return askForCustomer(await staff(), { ...(await wishes(inDays)), customerId: await newCustomer() });
+}
+async function sent(actor: TestPerson, inDays = 40): Promise<number> {
+  const quotationId = await asked(actor, inDays);
+  await sendQuotation(await staff(), { quotationId, ...offer });
+  return quotationId;
+}
+
+attackActions(
+  'quotations',
+  quotations,
+  {
+    listQuotations: { run: listQuotations, who: ['manager', 'travel_staff'], good: () => ({}), changes: [] },
+    findQuotation: {
+      run: (actor, input: { quotationId: unknown }) => findQuotation(actor, input.quotationId),
+      who: ['manager', 'travel_staff'],
+      good: async () => ({ quotationId: await asked(await staff()) }),
+      changes: [],
+      accepts: { quotationId: madeUpId },
+    },
+    listOwnQuotations: { run: listOwnQuotations, who: ['customer'], good: () => ({}), changes: [] },
+    findOwnQuotation: {
+      run: (actor, input: { quotationId: unknown }) => findOwnQuotation(actor, input.quotationId),
+      who: ['customer'],
+      good: async (actor) => ({ quotationId: await asked(actor as TestPerson) }),
+      changes: [],
+      accepts: { quotationId: madeUpId },
+    },
+    askForQuotation: {
+      run: askForQuotation,
+      who: ['customer'],
+      good: () => wishes(),
+      changes: ['quotations'],
+      accepts: { wishes: fitsText(2000) },
+    },
+    askForCustomer: {
+      run: askForCustomer,
+      who: ['travel_staff'],
+      good: async () => ({ ...(await wishes()), customerId: await newCustomer() }),
+      changes: ['quotations'],
+      accepts: { wishes: fitsText(2000) },
+    },
+    sendQuotation: {
+      run: sendQuotation,
+      who: ['travel_staff'],
+      good: async () => ({ quotationId: await asked(await addPerson('customer')), ...offer }),
+      changes: ['quotations'],
+      accepts: { plan: fitsText(4000), amount: (value) => value === '1.5' },
+    },
+    acceptQuotation: {
+      run: acceptQuotation,
+      who: ['customer', 'travel_staff'],
+      good: async (actor) => ({ quotationId: await sent(actor as TestPerson) }),
+      changes: ['bookings', 'invoice_lines', 'invoices', 'quotations'],
+    },
+    declineQuotation: {
+      run: declineQuotation,
+      who: ['travel_staff', 'customer'],
+      good: async (actor) => ({ quotationId: await sent(actor as TestPerson), reason: 'The island is closed then' }),
+      changes: ['quotations'],
+      accepts: { reason: fitsText(300) },
+    },
+  },
+  [],
+);
+
+describe('asking for a price', () => {
+  it('is only for trips on request that are for sale', async () => {
+    const customer = await addPerson('customer');
+    const input = await wishes();
+    expect(await refusalOf(async () => askForQuotation(customer, { ...input, serviceId: await addTrip('any_date') }))).toMatch(/does not need/);
+    await publishService(await manager(), { serviceId: input.serviceId, published: 'no' });
+    expect(await refusalOf(() => askForQuotation(customer, input))).toMatch(/does not need/);
+    expect(await refusalOf(async () => askForCustomer(await staff(), { ...(await wishes()), customerId: 999_999 }))).toMatch(/does not exist/);
+    for (const wrong of [{ days: '61' }, { people: '101' }, { startsOn: comingDay(0) }]) {
+      await refusalOf(async () => askForQuotation(customer, { ...(await wishes()), ...wrong }));
+    }
+  });
+
+  it('stops at five that wait, also when they come at once', async () => {
+    const customer = await addPerson('customer');
+    const input = await wishes();
+    const all = await Promise.allSettled([1, 2, 3, 4, 5, 6, 7].map(() => askForQuotation(customer, input)));
+    expect(all.filter(({ status }) => status === 'fulfilled')).toHaveLength(5);
+    const [first] = await listOwnQuotations(customer);
+    await sendQuotation(await staff(), { quotationId: first?.id, ...offer });
+    await askForQuotation(customer, input);
+  });
+});
+
+describe('a price', () => {
+  it('becomes a booking with exactly that price and those days', async () => {
+    const customer = await addPerson('customer');
+    const quotationId = await sent(customer);
+    const bookingId = await acceptQuotation(customer, { quotationId });
+    const [trip] = await listOwnTrips(customer);
+    expect(trip).toMatchObject({ id: bookingId, status: 'pending', people: 12, startsOn: comingDay(40), endsOn: comingDay(43) });
+    expect(trip?.balance.total).toBe(9_600_000);
+    expect(await findOwnQuotation(customer, quotationId)).toMatchObject({ state: 'accepted', bookingId });
+  });
+
+  it('is accepted once, also with a double click', async () => {
+    const customer = await addPerson('customer');
+    const quotationId = await sent(customer);
+    const both = await Promise.allSettled([1, 2].map(() => acceptQuotation(customer, { quotationId })));
+    expect(both.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    expect(await listOwnTrips(customer)).toHaveLength(1);
+    for (const work of [
+      () => acceptQuotation(customer, { quotationId }),
+      () => declineQuotation(customer, { quotationId, reason: '' }),
+      async () => sendQuotation(await staff(), { quotationId, ...offer }),
+    ]) {
+      expect(await refusalOf(work)).toMatch(/already accepted/);
+    }
+  });
+
+  it('is good for seven days, and sending it again starts them anew', async () => {
+    const customer = await addPerson('customer');
+    const quotationId = await sent(customer);
+    await daysLater(7, async () => {
+      expect(await findOwnQuotation(customer, quotationId)).toMatchObject({ state: 'expired' });
+      const { refusal, changed } = await outcomeOf(() => acceptQuotation(customer, { quotationId }));
+      expect(refusal).toMatch(/no longer valid/);
+      expect(changed).toEqual([]);
+      const has = async (state: string) => (await listQuotations(await staff(), { state })).quotations.some(({ id }) => id === quotationId);
+      expect([await has('expired'), await has('sent'), await has('king')]).toEqual([true, false, false]);
+      await sendQuotation(await staff(), { quotationId, ...offer, amount: '90,000' });
+      expect([await has('expired'), await has('sent')]).toEqual([false, true]);
+      await acceptQuotation(customer, { quotationId });
+    });
+    expect((await listOwnTrips(customer))[0]?.balance.total).toBe(9_000_000);
+  });
+
+  it('is not accepted before it exists, or after the first day', async () => {
+    const customer = await addPerson('customer');
+    const waiting = await asked(customer);
+    expect(await refusalOf(() => acceptQuotation(customer, { quotationId: waiting }))).toMatch(/no price yet/);
+    const soon = await sent(customer, 3);
+    await daysLater(3, async () => {
+      expect(await refusalOf(() => acceptQuotation(customer, { quotationId: soon }))).toMatch(/has passed/);
+      expect(await refusalOf(async () => sendQuotation(await staff(), { quotationId: soon, ...offer }))).toMatch(/has passed/);
+    });
+  });
+
+  it('belongs to one customer', async () => {
+    const quotationId = await sent(await addPerson('customer'));
+    const stranger = await addPerson('customer');
+    expect(await findOwnQuotation(stranger, quotationId)).toBeNull();
+    expect(await listOwnQuotations(stranger)).toEqual([]);
+    for (const work of [() => acceptQuotation(stranger, { quotationId }), () => declineQuotation(stranger, { quotationId, reason: '' })]) {
+      const { refusal, changed } = await outcomeOf<unknown>(work);
+      expect(refusal).toMatch(/does not exist/);
+      expect(changed).toEqual([]);
+    }
+  });
+
+  it('is never accepted by staff for somebody with an account', async () => {
+    const quotationId = await sent(await addPerson('customer'));
+    expect(await refusalOf(async () => acceptQuotation(await staff(), { quotationId }))).toMatch(/has an account/);
+  });
+
+  it('is declined by staff only with a reason, and by the customer also without', async () => {
+    const customer = await addPerson('customer');
+    const [first, second] = [await asked(customer), await sent(customer)];
+    expect(await refusalOf(async () => declineQuotation(await staff(), { quotationId: first, reason: '' }))).toMatch(/Say why/);
+    await declineQuotation(await staff(), { quotationId: first, reason: 'No boats in June' });
+    await declineQuotation(customer, { quotationId: second, reason: '' });
+    expect((await listOwnQuotations(customer)).map(({ state }) => state)).toEqual(['declined', 'declined']);
+  });
+
+  it('is found by the name of the customer', async () => {
+    const quotationId = await asked(await addPerson('customer'));
+    const has = async (search: string) => (await listQuotations(await staff(), { search })).quotations.some(({ id }) => id === quotationId);
+    expect([await has('casey'), await has('nobody')]).toEqual([true, false]);
+  });
+
+  it('is decided with what is true after a change that is going on', async () => {
+    const customer = await addPerson('customer');
+    const quotationId = await sent(customer);
+    const refusal = await whileChanging(sql`UPDATE quotations SET status = 'declined' WHERE id = ${quotationId}`, () => acceptQuotation(customer, { quotationId }));
+    expect(refusal).toMatch(/already declined/);
+    expect(await one(sql`SELECT count(*)::int AS total FROM bookings WHERE customer_id = ${customer.customerId}`)).toEqual({ total: 0 });
+  });
+});

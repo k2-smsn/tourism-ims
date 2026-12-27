@@ -8,18 +8,30 @@ import { Field, TextArea } from '@/ui/field';
 import { Form, SubmitButton } from '@/ui/form';
 import { signedIn } from '../../../_lib/session';
 import { DayField } from '../../../_parts/day-field';
+import { QuotationFields } from '../../../_parts/quotation-parts';
 import { StepFrame } from '../../../_parts/step-frame';
-import { bookTripAction } from './actions';
+import { askForQuotationAction, bookTripAction } from './actions';
 
 export const metadata: Metadata = { title: 'Book a trip' };
 
 export default async function BookPage({ params }: PageProps<'/trips/[id]/book'>) {
   const { id } = await params;
   const service = /^[1-9]\d{0,14}$/.test(id) ? await findPublishedService(id) : null;
-  if (!service || service.price === null) notFound();
+  if (!service) notFound();
   const actor = await signedIn();
   if (!actor) redirect(`/sign-in?trip=${service.id}`);
   if (!actor.permissions.has('trips.own')) notFound();
+  if (service.price === null) {
+    return (
+      <StepFrame title={service.name} intro="Tell us what you have in mind. Travel staff answer with a plan and a price, and nothing is booked until you accept it.">
+        <Form action={askForQuotationAction}>
+          <input type="hidden" name="serviceId" value={service.id} />
+          <QuotationFields days={service.days} />
+          <SubmitButton>Ask for a price</SubmitButton>
+        </Form>
+      </StepFrame>
+    );
+  }
   const { holdHours } = await readSettings();
   return (
     <StepFrame

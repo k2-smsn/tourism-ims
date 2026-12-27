@@ -1,6 +1,7 @@
 import { bookForCustomer, bookTrip, findOwnTrip, requestChange } from '@/modules/bookings';
 import { addCustomer } from '@/modules/customers';
 import { checkProof, proofsOfInvoice, sendProof } from '@/modules/payment-proofs';
+import { askForQuotation, sendQuotation } from '@/modules/quotations';
 import { addDays, today } from '@/platform/clock';
 import type { ExamplePerson, People } from './people';
 import type { Trips } from './trips';
@@ -57,6 +58,15 @@ export async function addBookings(people: People, { serviceIds, departureIds }: 
   });
   bookingIds.benito = await bookForCustomer(planner, {
     customerId, serviceId: serviceIds.siargao, departureId: departureIds.later, startsOn: '', people: '2', note: '',
+  });
+  // One request still needs a price, and one price waits for an answer.
+  const wish = { serviceId: serviceIds.private, startsOn: addDays(today(), 65), days: '5', people: '14' };
+  await askForQuotation(marco, { ...wish, wishes: 'A school trip with room for a theatre evening. Two teachers come along.' });
+  const quotationId = await askForQuotation(lia, { ...wish, people: '6', wishes: 'My parents turn seventy. Calm water, good food and short walks.' });
+  await sendQuotation(planner, {
+    quotationId,
+    amount: '138,000',
+    plan: 'Five days in Dumaguete and Siquijor.\n\nA house by the water with a cook, a van with a driver, and one boat day to Apo Island.\n\nThe last evening is a dinner on the beach for everybody.',
   });
   return { bookingIds };
 }

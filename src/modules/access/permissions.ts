@@ -24,6 +24,8 @@ export const PERMISSIONS = {
   'departures.guide': { label: 'Guide the departures assigned to them', roles: ['tour_guide'] },
   'bookings.view': { label: 'View bookings', roles: ['manager', 'travel_staff'] },
   'bookings.manage': { label: 'Book, move and cancel trips for customers', roles: ['travel_staff'] },
+  'quotations.view': { label: 'View quotations', roles: ['manager', 'travel_staff'] },
+  'quotations.manage': { label: 'Price trips on request', roles: ['travel_staff'] },
   'invoices.view': { label: 'View invoices', roles: ['manager', 'travel_staff', 'accounting'] },
   'invoices.manage': { label: 'Charge, discount and refund', roles: ['accounting'] },
   'payments.view': { label: 'View payment proofs', roles: ['manager', 'accounting'] },

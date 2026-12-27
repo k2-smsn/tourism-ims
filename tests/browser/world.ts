@@ -33,14 +33,15 @@ export async function addPerson(role: Role, name = 'Sam Reyes', status = 'active
 }
 
 // Opens a session without the sign-in page, which has its own tests.
-export async function signInAs(context: BrowserContext, role: Role, name?: string): Promise<Person> {
-  const person = await addPerson(role, name);
+export async function signIn(context: BrowserContext, person: Person): Promise<Person> {
   const code = newCode();
   await query('INSERT INTO sessions (code_hash, account_id) VALUES ($1, $2)', [hashOf(code), person.id]);
   await context.clearCookies();
   await context.addCookies([{ name: 'islaya', value: code, url: site, httpOnly: true, sameSite: 'Lax' }]);
   return person;
 }
+
+export const signInAs = async (context: BrowserContext, role: Role, name?: string) => signIn(context, await addPerson(role, name));
 
 export async function mailTo(email: string): Promise<{ subject: string; text: string }> {
   const folder = environment.MAIL_FOLDER;

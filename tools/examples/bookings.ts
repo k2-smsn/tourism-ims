@@ -6,8 +6,8 @@ import { addDays, today } from '@/platform/clock';
 import type { ExamplePerson, People } from './people';
 import type { Trips } from './trips';
 
-// A white picture of one point, because no real receipt may be an example.
-const receipt = new Uint8Array(
+// A white picture of one point, because no real receipt or ID may be an example.
+export const blankPicture = new Uint8Array(
   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64'),
 );
 
@@ -32,7 +32,7 @@ export async function addBookings(people: People, { serviceIds, departureIds }: 
   };
   const pay = async (key: string, customer: ExamplePerson, amount: string, decision?: 'verified' | 'rejected') => {
     const invoiceId = (await findOwnTrip(customer, bookingIds[key]))?.booking.invoiceId;
-    await sendProof(customer, { invoiceId, amount, reference: `BPI ${(number += 7)}`, file: receipt });
+    await sendProof(customer, { invoiceId, amount, reference: `BPI ${(number += 7)}`, file: blankPicture });
     if (!decision) return;
     const [proof] = await proofsOfInvoice(customer, invoiceId);
     await checkProof(accounting, { proofId: proof?.id, decision, reason: decision === 'rejected' ? 'The reference is not in the bank list.' : '' });

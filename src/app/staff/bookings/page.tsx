@@ -4,6 +4,7 @@ import type { Actor } from '@/modules/access';
 import { findInvoice } from '@/modules/billing';
 import { findBooking, listBookings, type BookingView, type ChangeRequest } from '@/modules/bookings';
 import { proofsOfInvoice } from '@/modules/payment-proofs';
+import { readinessOf } from '@/modules/readiness';
 import { readSettings } from '@/modules/settings';
 import { showMoney } from '@/platform/money';
 import { plural, showDate, showDates, showMoment, showShortDate } from '@/platform/words';
@@ -17,8 +18,10 @@ import { requirePageFor } from '../../_lib/session';
 import { DayField } from '../../_parts/day-field';
 import { Choices, Pages, SearchBox } from '../../_parts/filters';
 import { BalancePanel, PaySheet, ProofsPanel } from '../../_parts/money-parts';
+import { ReadinessPanel } from '../../_parts/readiness-parts';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
 import { SplitView } from '../../_parts/split-view';
+import { TravelersPanel } from '../../_parts/traveler-parts';
 import { linkLook } from '../../_parts/step-frame';
 import { answerRequestAction, cancelBookingAction, confirmBookingAction, moveBookingAction } from './actions';
 
@@ -97,6 +100,7 @@ async function BookingDetail({ actor, booking, requests }: { actor: Actor; booki
   const sends = active && customer.accountId === null && actor.permissions.has('payments.send');
   const invoice = sends ? await findInvoice(actor, booking.invoiceId) : null;
   const { rescheduleFee } = await readSettings();
+  const readiness = await readinessOf(actor, booking.id);
   const hidden = <input type="hidden" name="bookingId" value={booking.id} />;
   const fee = <CheckField name="fee" label={`Add the fee of ${showMoney(rescheduleFee)}`} />;
   return (
@@ -134,6 +138,7 @@ async function BookingDetail({ actor, booking, requests }: { actor: Actor; booki
             )}
           </div>
         ))}
+      {readiness && <ReadinessPanel readiness={readiness} reader="staff" />}
       <Panel>
         <Facts
           facts={[
@@ -184,6 +189,7 @@ async function BookingDetail({ actor, booking, requests }: { actor: Actor; booki
           </Sheet>
         </div>
       )}
+      <TravelersPanel actor={actor} booking={booking} />
       <BalancePanel balance={balance} action={invoice && <PaySheet invoice={invoice} balance={balance} />} />
       <ProofsPanel proofs={await proofsOfInvoice(actor, booking.invoiceId)} />
       {requests.some(({ status }) => status !== 'pending') && (

@@ -24,6 +24,7 @@ const pages: Record<string, Role[]> = {
   '/staff/services': ['manager', 'travel_staff'],
   '/staff/settings': ['administrator'],
   '/staff/suppliers': ['manager', 'travel_staff'],
+  '/staff/trips': ['manager', 'travel_staff'],
 };
 const publicPages = ['/', '/choose-password', '/contact', '/forgot-password', '/sign-in', '/sign-up', '/sign-up/finish', '/trips'];
 

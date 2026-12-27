@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { findOwnInvoice } from '@/modules/billing';
 import { findOwnTrip, type BookingView, type ChangeRequest } from '@/modules/bookings';
 import { proofsOfInvoice } from '@/modules/payment-proofs';
+import { readinessOf } from '@/modules/readiness';
 import { showMoney } from '@/platform/money';
 import { plural, showDate, showDates, showMoment } from '@/platform/words';
 import { TextArea } from '@/ui/field';
@@ -14,7 +15,9 @@ import { bookingStates, documentNames, requestStates } from '../../_lib/labels';
 import { requirePageFor } from '../../_lib/session';
 import { DayField } from '../../_parts/day-field';
 import { BalancePanel, PaySheet, PriceLines, ProofsPanel } from '../../_parts/money-parts';
+import { ReadinessPanel } from '../../_parts/readiness-parts';
 import { SignedInFrame } from '../../_parts/signed-in-frame';
+import { TravelersPanel } from '../../_parts/traveler-parts';
 import { cancelOwnTripAction, requestChangeAction } from '../actions';
 
 export const metadata: Metadata = { title: 'My trip' };
@@ -25,7 +28,11 @@ export default async function MyTripPage({ params }: PageProps<'/my-trips/[id]'>
   const found = /^[1-9]\d{0,14}$/.test(id) ? await findOwnTrip(actor, id) : null;
   if (!found) notFound();
   const { booking, requests } = found;
-  const [invoice, proofs] = await Promise.all([findOwnInvoice(actor, booking.invoiceId), proofsOfInvoice(actor, booking.invoiceId)]);
+  const [invoice, proofs, readiness] = await Promise.all([
+    findOwnInvoice(actor, booking.invoiceId),
+    proofsOfInvoice(actor, booking.invoiceId),
+    readinessOf(actor, booking.id),
+  ]);
   if (!invoice) notFound();
   const { service, balance } = booking;
   const active = booking.status === 'pending' || booking.status === 'confirmed';
@@ -45,11 +52,13 @@ export default async function MyTripPage({ params }: PageProps<'/my-trips/[id]'>
       <NextStep booking={booking} />
       <div className="grid items-start gap-10 lg:grid-cols-2">
         <div className="grid gap-10">
+          {readiness && <ReadinessPanel readiness={readiness} reader="customer" />}
           <BalancePanel balance={balance} />
           <ProofsPanel proofs={proofs} />
           {invoice.lines.length > 1 && <PriceLines invoice={invoice} />}
         </div>
         <div className="grid gap-10">
+          <TravelersPanel actor={actor} booking={booking} />
           <Panel title="Your trip">
             <Facts
               facts={[

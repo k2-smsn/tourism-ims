@@ -4,6 +4,7 @@ import type { DepartureStatus } from '@/modules/departures';
 import type { Leave } from '@/modules/employees';
 import type { OrderState, Task } from '@/modules/orders';
 import type { ProofStatus } from '@/modules/payment-proofs';
+import type { CheckName, ReadinessState } from '@/modules/readiness';
 import type { QuotationState } from '@/modules/quotations';
 import type { SupplierKind } from '@/modules/suppliers';
 import type { Tone } from '@/ui/status';
@@ -43,6 +44,19 @@ export const requestStates: Record<ChangeRequest['status'], Label> = {
   pending: { tone: 'waiting', label: 'Waiting for an answer' },
   approved: { tone: 'good', label: 'Done' },
   rejected: { tone: 'bad', label: 'Not possible' },
+};
+export const readinessStates: Record<ReadinessState, Label> = {
+  ready: { tone: 'good', label: 'Ready' },
+  needs_work: { tone: 'waiting', label: 'Needs work' },
+  at_risk: { tone: 'bad', label: 'At risk' },
+};
+export const checkNames: Record<CheckName, string> = {
+  payment: 'Payment',
+  travelers: 'Traveler details',
+  documents: 'Travel documents',
+  reservations: 'Reservations',
+  preparation: 'Preparation',
+  people: 'Assigned staff',
 };
 export const orderStates: Record<OrderState, Label> = {
   unassigned: { tone: 'waiting', label: 'Unassigned' },

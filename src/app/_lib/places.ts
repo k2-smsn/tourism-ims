@@ -12,6 +12,7 @@ export const allPlaces: { title: string; places: Place[] }[] = [
     title: 'Trips',
     places: [
       { href: '/my-trips', label: 'My trips', needs: 'trips.own' },
+      { href: '/staff/trips', label: 'Coming trips', needs: 'bookings.view' },
       { href: '/staff/bookings', label: 'Bookings', needs: 'bookings.view' },
       { href: '/staff/orders', label: 'Service orders', needs: 'orders.view' },
       { href: '/staff/guide', label: 'My departures', needs: 'departures.guide' },

@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, exists, inArray, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, inArray, or, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { balancesOf, type Balance } from '@/modules/billing';
 import { servicesByIds, type Service } from '@/modules/catalog';
 import { customerIdsNamed, customerOf, customersByIds, type Customer } from '@/modules/customers';
+import { today } from '@/platform/clock';
 import { database, type Queries } from '@/platform/database';
 import { readId } from '@/platform/input';
 import { pageOf, type Pages } from '@/platform/lists';
@@ -84,6 +85,16 @@ export async function bookingsByIds(from: Queries, ids: number[]): Promise<Map<n
   if (ids.length === 0) return new Map();
   const views = await withDetails(from, await from.select().from(bookings).where(inArray(bookings.id, ids)));
   return new Map(views.map((view) => [view.id, view]));
+}
+
+// Trips that are not over yet, the next one first.
+export async function comingBookings(from: Queries): Promise<BookingView[]> {
+  const rows = await from
+    .select()
+    .from(bookings)
+    .where(and(inArray(bookings.status, ['pending', 'confirmed']), gte(bookings.endsOn, today())))
+    .orderBy(asc(bookings.startsOn), asc(bookings.id));
+  return withDetails(from, rows);
 }
 
 export async function bookingsOfDepartures(from: Queries, departureIds: number[]): Promise<BookingView[]> {

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import type { Actor } from '@/modules/access';
 import { listOwnDepartures } from '@/modules/departures';
+import { listGroup } from '@/modules/travelers';
 import { showDates } from '@/platform/words';
-import { Empty, Facts, Panel } from '@/ui/panel';
+import { Empty, Facts, Lines, Panel } from '@/ui/panel';
 import { requirePageFor } from '../../_lib/session';
 import { GroupMessages, LeadButtons } from '../../_parts/departure-parts';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
@@ -35,10 +37,34 @@ export default async function GuidePage() {
             <div className="flex flex-wrap gap-3">
               <LeadButtons departure={departure} />
             </div>
+            <GroupPanel actor={actor} departureId={departure.id} />
             <GroupMessages messages={departure.messages} />
           </section>
         ))}
       </div>
     </SignedInFrame>
+  );
+}
+
+async function GroupPanel({ actor, departureId }: { actor: Actor; departureId: number }) {
+  const group = await listGroup(actor, departureId);
+  return (
+    <Panel title="The group" note="Only confirmed trips are listed.">
+      {group.length === 0 ? (
+        <Empty title="Nobody is listed yet" />
+      ) : (
+        <Lines>
+          {group.map(({ id, name, needs, emergencyContact, customer }) => (
+            <li key={id} className="px-5 py-3.5">
+              <p className="font-semibold">{name}</p>
+              {needs && <p className="whitespace-pre-line">{needs}</p>}
+              <p className="text-[0.9375rem] text-soft">
+                Booked by {customer}. In an emergency: {emergencyContact}
+              </p>
+            </li>
+          ))}
+        </Lines>
+      )}
+    </Panel>
   );
 }

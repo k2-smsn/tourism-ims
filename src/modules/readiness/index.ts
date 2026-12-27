@@ -1,0 +1,61 @@
+import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
+import { bookingsByIds, comingBookings, type BookingView } from '@/modules/bookings';
+import { departuresByIds } from '@/modules/departures';
+import { ordersOfBookings } from '@/modules/orders';
+import { travelersOfBookings } from '@/modules/travelers';
+import { database } from '@/platform/database';
+import { pageOf, type Pages } from '@/platform/lists';
+import { judge, type Readiness, type ReadinessState } from './judge';
+
+export type { Check, CheckName, Readiness, ReadinessState } from './judge';
+
+// Answers whether a trip can leave, and who has to act when it cannot. This module only reads.
+
+async function judgeAll(bookings: BookingView[]): Promise<Map<number, Readiness>> {
+  const from = database();
+  const ids = bookings.map((booking) => booking.id);
+  const travelers = await travelersOfBookings(from, ids);
+  const orders = await ordersOfBookings(from, ids);
+  const departures = await departuresByIds(from, bookings.map((booking) => booking.departureId));
+  return new Map(
+    bookings.map((booking) => [
+      booking.id,
+      judge({
+        booking,
+        travelers: travelers.get(booking.id) ?? [],
+        order: orders.get(booking.id) ?? null,
+        hasGuide: Boolean(departures.get(booking.departureId ?? 0)?.guideId),
+      }),
+    ]),
+  );
+}
+
+// The readiness of one trip. It is null when there is nothing left to prepare, or when the trip is not theirs.
+export async function readinessOf(actor: Actor, bookingId: number): Promise<Readiness | null> {
+  requireOneOf(actor, 'trips.own', 'bookings.view');
+  const booking = (await bookingsByIds(database(), [bookingId])).get(bookingId);
+  const allowed = actor.permissions.has('bookings.view') || booking?.customer.accountId === actor.accountId;
+  if (!booking || !allowed || (booking.status !== 'pending' && booking.status !== 'confirmed')) return null;
+  return (await judgeAll([booking])).get(bookingId) ?? null;
+}
+
+export type ComingTrip = BookingView & { readiness: Readiness };
+
+// The trips that leave next, with a count for each state.
+export async function listComingTrips(
+  actor: Actor,
+  filter: { state?: string; page?: number },
+): Promise<Pages & { trips: ComingTrip[]; counts: Record<ReadinessState, number> }> {
+  requirePermission(actor, 'bookings.view');
+  const bookings = await comingBookings(database());
+  const readiness = await judgeAll(bookings);
+  const all = bookings.flatMap((booking) => {
+    const found = readiness.get(booking.id);
+    return found ? [{ ...booking, readiness: found }] : [];
+  });
+  const counts = { ready: 0, needs_work: 0, at_risk: 0 };
+  for (const trip of all) counts[trip.readiness.state] += 1;
+  const shown = filter.state ? all.filter((trip) => trip.readiness.state === filter.state) : all;
+  const { limit, offset, ...place } = pageOf(shown.length, filter.page);
+  return { ...place, trips: shown.slice(offset, offset + limit), counts };
+}

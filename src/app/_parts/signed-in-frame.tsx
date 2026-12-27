@@ -11,6 +11,7 @@ import { Brand } from './public-frame';
 function MenuContent({ actor }: { actor: Actor }) {
   return (
     <>
+      <div className="grid content-start gap-6 lg:-mx-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-1">
       {placesFor(actor).map(({ title, places }) => (
         <div key={title}>
           <p className="px-3 pb-1 text-sm font-semibold text-soft">{title}</p>
@@ -23,7 +24,8 @@ function MenuContent({ actor }: { actor: Actor }) {
           </ul>
         </div>
       ))}
-      <div className="border-t border-line pt-4 lg:mt-auto">
+      </div>
+      <div className="border-t border-line pt-4">
         <NavLink href="/account">
           <UserRound aria-hidden size={20} className="shrink-0" />
           <span className="min-w-0">
@@ -45,7 +47,7 @@ export function SignedInFrame({ actor, children }: { actor: Actor; children: Rea
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[17rem_1fr]">
       <aside className="hidden border-r border-line lg:block">
-        <nav aria-label="Main" className="sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto p-5">
+        <nav aria-label="Main" className="sticky top-0 flex h-dvh flex-col gap-6 p-5">
           <div className="px-3 pt-1">
             <Brand href={homeOf(actor)} />
           </div>

@@ -25,7 +25,10 @@ export async function answer(form: FormData, work: (fields: Record<string, unkno
     return { done };
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
-    const typed = Object.entries(fields).filter(([name, value]) => typeof value === 'string' && !SECRET.test(name));
-    return { error: error.message, field: error.field, values: Object.fromEntries(typed) as Record<string, string> };
+    const isText = (value: unknown) => typeof value === 'string';
+    const typed = Object.entries(fields).filter(
+      ([name, value]) => !SECRET.test(name) && (isText(value) || (Array.isArray(value) && value.every(isText))),
+    );
+    return { error: error.message, field: error.field, values: Object.fromEntries(typed) as FormState['values'] };
   }
 }

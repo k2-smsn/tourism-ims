@@ -134,7 +134,7 @@ function AccountDetail({ actor, account }: { actor: Actor; account: AccountView 
             </Sheet>
           )}
           {account.role !== 'customer' && (
-            <Sheet open="Change role" look="quiet" size="small" title={`Change the role of ${account.name}`} intro="It counts right away, also where they are signed in." action={changeRoleAction} submit="Save role">
+            <Sheet open="Change role" look="quiet" size="small" title={`Change the role of ${account.name}`} intro="It counts right away, also where they are signed in. Somebody with open work has to hand it over first." action={changeRoleAction} submit="Save role">
               {hidden}
               <SelectField name="role" label="Role" options={staffOptions} defaultValue={account.role} required />
             </Sheet>

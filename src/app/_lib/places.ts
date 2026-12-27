@@ -9,8 +9,20 @@ export interface Place {
 // The menu of the staff side, in groups. A place is shown only to people who can open it.
 export const staffPlaces: { title: string; places: Place[] }[] = [
   {
+    title: 'Trips',
+    places: [
+      { href: '/staff/guide', label: 'My departures', needs: 'departures.guide' },
+      { href: '/staff/departures', label: 'Departures', needs: 'departures.view' },
+      { href: '/staff/services', label: 'Services', needs: 'catalog.view' },
+    ],
+  },
+  {
     title: 'People',
-    places: [{ href: '/staff/customers', label: 'Customers', needs: 'customers.view' }],
+    places: [
+      { href: '/staff/customers', label: 'Customers', needs: 'customers.view' },
+      { href: '/staff/employees', label: 'Employees', needs: 'employees.view' },
+      { href: '/staff/leave', label: 'My leave', needs: 'leave.request' },
+    ],
   },
   {
     title: 'System',

@@ -19,7 +19,8 @@ function useField({ name, hint }: Basics) {
   const id = useId();
   const state = useFormState();
   const error = state.field === name ? state.error : undefined;
-  const typed = state.values?.[name];
+  const value = state.values?.[name];
+  const typed = typeof value === 'string' ? value : undefined;
   const describedBy = classes(hint ? `${id}-hint` : null, error ? `${id}-error` : null) || undefined;
   return { id, error, typed, attributes: { id, name, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy } };
 }
@@ -138,6 +139,8 @@ export function PasswordField({ label, hint, ...rest }: Basics & Omit<ComponentP
 export function CheckField({ name, label, value = 'yes', ...rest }: Omit<Basics, 'hint'> & Omit<ComponentProps<'input'>, 'name' | 'id' | 'type'>) {
   const { id, error, typed, attributes } = useField({ name, label });
   const element = useFocusOnError<HTMLInputElement>(error);
+  // After a mistake the box shows what was sent, and a box that was left empty is not part of what was sent.
+  const answered = useFormState().values !== undefined;
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="flex items-start gap-3">
@@ -146,9 +149,9 @@ export function CheckField({ name, label, value = 'yes', ...rest }: Omit<Basics,
           type="checkbox"
           {...rest}
           {...attributes}
-          key={typed}
+          key={`${answered} ${typed}`}
           value={value}
-          defaultChecked={typed === value || rest.defaultChecked}
+          defaultChecked={answered ? typed === value : rest.defaultChecked}
           className="mt-0.5 size-5.5 shrink-0 accent-accent"
         />
         <span>{label}</span>

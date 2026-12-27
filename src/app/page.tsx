@@ -31,7 +31,7 @@ export default function FrontPage() {
             Islaya keeps the payments, papers, rooms and people of your trip in one ring. When it closes, you are ready to go.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
-            <ButtonLink href="/sign-up">Create an account</ButtonLink>
+            <ButtonLink href="/trips">See the trips</ButtonLink>
             <ButtonLink href="#how" look="quiet">
               See how it works
             </ButtonLink>

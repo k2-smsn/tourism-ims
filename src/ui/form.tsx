@@ -11,7 +11,7 @@ export interface FormState {
   // The field that has to be corrected, when there is one.
   field?: string;
   // What was typed, so a mistake does not empty the form. Passwords are never sent back.
-  values?: Record<string, string>;
+  values?: Record<string, string | string[]>;
 }
 export type FormAction = (state: FormState, form: FormData) => Promise<FormState>;
 

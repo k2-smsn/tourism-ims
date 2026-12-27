@@ -8,16 +8,23 @@ const pages: Record<string, Role[]> = {
   '/staff/accounts': ['administrator'],
   '/staff/audit': ['administrator', 'manager'],
   '/staff/customers': ['manager', 'travel_staff', 'accounting'],
+  '/staff/departures': ['manager', 'travel_staff'],
+  '/staff/employees': ['manager'],
+  '/staff/guide': ['tour_guide'],
+  '/staff/leave': ['travel_staff', 'accounting', 'tour_guide'],
   '/staff/permissions': ['administrator'],
+  '/staff/services': ['manager', 'travel_staff'],
   '/staff/settings': ['administrator'],
 };
-const publicPages = ['/', '/choose-password', '/contact', '/forgot-password', '/sign-in', '/sign-up', '/sign-up/finish'];
+const publicPages = ['/', '/choose-password', '/contact', '/forgot-password', '/sign-in', '/sign-up', '/sign-up/finish', '/trips'];
 
 test('every page is listed here', async () => {
   const files = await readdir('src/app', { recursive: true });
   const found = files
     .map((file) => `/${file.replaceAll('\\', '/')}`)
     .filter((file) => file.endsWith('/page.tsx') && !file.includes('[...missing]'))
+    // A page of one record needs a number, and has its own tests.
+    .filter((file) => !file.includes('[id]'))
     .map((file) => file.replace(/\/page\.tsx$/, '').replace(/\/\([^)]+\)/g, '') || '/');
   expect(found.sort()).toEqual([...Object.keys(pages), ...publicPages].sort());
 });

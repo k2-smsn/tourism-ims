@@ -14,7 +14,8 @@ async function signIn(page: Page, email: string, password = PASSWORD) {
 test('a visitor creates an account and signs in again @phone', async ({ page }) => {
   const email = freshEmail();
   await page.goto('/');
-  await page.getByRole('link', { name: 'Create an account' }).last().click();
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Create an account' }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send me the link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();

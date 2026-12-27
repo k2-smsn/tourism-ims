@@ -19,6 +19,9 @@ export function PublicFrame({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
           <Brand />
           <nav aria-label="Main" className="flex items-center gap-2">
+            <Link href="/trips" className="rounded-full px-4 py-2 font-semibold hover:bg-sunken">
+              Trips
+            </Link>
             <Link href="/sign-in" className="rounded-full px-4 py-2 font-semibold hover:bg-sunken">
               Sign in
             </Link>

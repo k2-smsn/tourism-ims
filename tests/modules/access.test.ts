@@ -42,12 +42,11 @@ describe('role permissions', () => {
   });
 
   it('is changed only by the administrator', async () => {
-    const [target] = editable;
-    if (!target) return;
+    const target = editable[0] ?? { role: 'manager', permission: 'accounts.manage' };
     for (const role of ROLES.filter((one) => one !== 'administrator')) {
       const actor = await addPerson(role);
       const { refusal, changed } = await outcomeOf(() => setPermission(actor, { ...target, allowed: 'no' }));
-      expect(refusal, role).not.toBeNull();
+      expect(refusal, role).toMatch(/your role does not include/i);
       expect(changed, role).toEqual([]);
     }
   });

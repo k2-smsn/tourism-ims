@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { findActor, signIn, signOut } from '@/modules/identity';
 import { database } from '@/platform/database';
 import { WRONG_VALUES } from '../support/attacks';
-import { addPerson, outcomeOf, PASSWORD, refusalOf, rows } from '../support/world';
+import { addPerson, outcomeOf, PASSWORD, refusalOf, rows, whileChanging } from '../support/world';
 
 let number = 0;
 const freshVisitor = () => ({ address: `192.0.2.${(number += 1)}` });
@@ -44,6 +44,19 @@ describe('signing in', () => {
     expect(await refusalOf(() => signIn(freshVisitor(), { email: person.email, password: PASSWORD }))).toMatch(/too many/i);
     await database().execute(sql`UPDATE attempts SET created_at = created_at - interval '16 minutes'`);
     await signIn(freshVisitor(), { email: person.email, password: PASSWORD });
+  });
+
+  it('checks the account again when it changes during the sign-in', async () => {
+    const other = await addPerson('customer');
+    for (const { change, message } of [
+      { change: sql`status = 'inactive'`, message: /closed/ },
+      { change: sql`password_hash = (SELECT password_hash || 'x' FROM accounts WHERE id = ${other.accountId})`, message: /incorrect/ },
+    ]) {
+      const person = await addPerson('customer');
+      const statement = sql`UPDATE accounts SET ${change} WHERE id = ${person.accountId}`;
+      const refusal = await whileChanging(statement, () => signIn(freshVisitor(), { email: person.email, password: PASSWORD }));
+      expect(refusal).toMatch(message);
+    }
   });
 
   it('starts counting again after a right password', async () => {

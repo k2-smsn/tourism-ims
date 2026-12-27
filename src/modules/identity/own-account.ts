@@ -11,7 +11,7 @@ import { accounts } from './tables';
 
 export async function readOwnAccount(actor: Actor): Promise<{ email: string; name: string }> {
   const [account] = await database().select().from(accounts).where(eq(accounts.id, actor.accountId));
-  if (!account) throw new Refusal('This account no longer exists.');
+  if (!account) throw new Error('The account of a signed-in person is missing.');
   return { email: account.email, name: account.name };
 }
 

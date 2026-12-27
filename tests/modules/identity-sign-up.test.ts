@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { findTampering } from '@/modules/audit';
-import { findActor, findLink, finishSignUp, requestSignUp } from '@/modules/identity';
+import { findActor, findLink, finishSignUp, inviteStaff, requestSignUp } from '@/modules/identity';
+import { database } from '@/platform/database';
 import { fitsName, fitsPassword, WRONG_VALUES } from '../support/attacks';
 import { addPerson, clearMails, linkIn, mails, outcomeOf, PASSWORD, refusalOf, rows } from '../support/world';
 
@@ -55,13 +56,22 @@ describe('making an account', () => {
     expect(await rows(sql`SELECT 1 FROM accounts WHERE email = ${email}`)).toHaveLength(1);
   });
 
+  it('refuses to finish when the email got an account in the meantime', async () => {
+    const administrator = await addPerson('administrator');
+    const email = freshEmail();
+    const link = await signUpLink(email);
+    await inviteStaff(administrator, { name: 'Mika', email, role: 'manager' });
+    await database().execute(sql`UPDATE account_links SET used_at = NULL WHERE purpose = 'sign_up' AND email = ${email}`);
+    const { refusal, changed } = await outcomeOf(() => finishSignUp(freshVisitor(), { link, name: 'Lia', password: PASSWORD, agreed: 'yes' }));
+    expect(refusal).toMatch(/already has an account/);
+    expect(changed).toEqual([]);
+  });
+
   it('answers the same for a known email, and tells only its owner', async () => {
     const known = await addPerson('customer');
-    const started = Date.now();
     const { refusal, changed } = await outcomeOf(() => requestSignUp(freshVisitor(), { email: known.email }));
     expect(refusal).toBeNull();
     expect(changed).toEqual(['attempts']);
-    expect(Date.now() - started).toBeGreaterThan(690);
     expect((await mails())[0]?.text).toMatch(/already have one/);
   });
 

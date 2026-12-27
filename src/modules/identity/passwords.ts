@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import { Refusal } from '@/platform/refusal';
 
 const derive = promisify<string, Buffer, number, { N: number; r: number; p: number; maxmem: number }, Buffer>(scrypt);
-const cost = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
+// The cost of one guess. The tests lower it, because they sign in hundreds of times.
+export const cost = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const KEY_LENGTH = 32;
 
 export async function hashPassword(password: string): Promise<string> {
@@ -22,10 +23,9 @@ export async function passwordFits(password: string, hash: string | null | undef
   return timingSafeEqual(given, expected) && hash != null;
 }
 
-// An existing password is only compared, so it has no rules besides its length.
+// An existing password is only compared, so it has no rules.
 export function readPassword(value: unknown, field: string): string {
   if (typeof value !== 'string' || value === '') throw new Refusal('Enter your password.', field);
-  if (value.length > 128) throw new Refusal('The email or password is incorrect.', field);
   return value;
 }
 

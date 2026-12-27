@@ -57,11 +57,11 @@ export async function savePasswordLink(tx: Change, account: Account): Promise<Ma
       };
 }
 
-const SAME_TIME = 700;
+// The answer takes the same time for a known and an unknown email. The tests lower the time.
+export const answer = { milliseconds: 700 };
 
-// The answer takes the same time for a known and an unknown email.
 async function inTheSameTime(work: () => Promise<void>): Promise<void> {
-  const [result] = await Promise.allSettled([work(), new Promise((done) => setTimeout(done, SAME_TIME))]);
+  const [result] = await Promise.allSettled([work(), new Promise((done) => setTimeout(done, answer.milliseconds))]);
   if (result.status === 'rejected') throw result.reason;
 }
 
@@ -127,11 +127,11 @@ export async function findLink(purpose: Link['purpose'], code: unknown): Promise
 }
 
 // Uses up the link. Of two people with the same link, only the first one gets it.
-async function takeLink(tx: Change, purpose: Link['purpose'], code: string): Promise<Link> {
+async function takeLink(tx: Change, purpose: Link['purpose'], code: unknown): Promise<Link> {
   const [link] = await tx
     .update(accountLinks)
     .set({ usedAt: sql`now()` })
-    .where(usable(code, purpose))
+    .where(usable(typeof code === 'string' ? code : '', purpose))
     .returning();
   if (!link) throw new Refusal(expired);
   return link;
@@ -141,18 +141,15 @@ export async function finishSignUp(
   visitor: Visitor,
   input: { link: unknown; name: unknown; password: unknown; agreed: unknown },
 ): Promise<string> {
-  if (typeof input.link !== 'string') throw new Refusal(expired);
-  const code = input.link;
   const name = readPersonName(input.name, 'name');
   const password = readNewPassword(input.password);
   if (input.agreed !== 'yes') {
     throw new Refusal('Please allow Islaya to use your details to prepare your trips.', 'agreed');
   }
-  if (!(await findLink('sign_up', code))) throw new Refusal(expired);
-  const passwordHash = await hashPassword(password);
   try {
     return await change(async (tx) => {
-      const { email } = await takeLink(tx, 'sign_up', code);
+      const { email } = await takeLink(tx, 'sign_up', input.link);
+      const passwordHash = await hashPassword(password);
       const [account] = await tx
         .insert(accounts)
         .values({ email, name, role: 'customer', status: 'active', passwordHash })
@@ -174,19 +171,15 @@ export async function finishSignUp(
 // Sets the first password of an invited person, or a new one for somebody who forgot it. It does not sign in, and it
 // signs out every device, because the old password may have been known to somebody else.
 export async function choosePassword(visitor: Visitor, input: { link: unknown; password: unknown }): Promise<void> {
-  if (typeof input.link !== 'string') throw new Refusal(expired);
-  const code = input.link;
   const password = readNewPassword(input.password);
-  const [seen] = await database().select().from(accountLinks).where(usable(code, 'choose_password'));
-  if (!seen?.accountId) throw new Refusal(expired);
-  const { accountId, email } = seen;
-  const passwordHash = await hashPassword(password);
+  const email = await findLink('choose_password', input.link);
 
   await change(async (tx) => {
     // The account is locked before its link, in the same order as when an administrator closes the account.
-    const [account] = await tx.select().from(accounts).where(eq(accounts.id, accountId)).for('update');
-    await takeLink(tx, 'choose_password', code);
+    const [account] = await tx.select().from(accounts).where(eq(accounts.email, email ?? '')).for('update');
+    await takeLink(tx, 'choose_password', input.link);
     if (!account || account.status === 'inactive') throw new Refusal('This account is closed. Please contact the office.');
+    const passwordHash = await hashPassword(password);
     await tx.update(accounts).set({ passwordHash, status: 'active' }).where(eq(accounts.id, account.id));
     await closeSessions(tx, account.id);
     record(
@@ -202,6 +195,6 @@ export async function choosePassword(visitor: Visitor, input: { link: unknown; p
       },
     );
   });
-  await forgetPasswordAttempts(email);
+  if (email) await forgetPasswordAttempts(email);
 }
 

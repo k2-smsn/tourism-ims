@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { afterAll, inject } from 'vitest';
+import { answer } from '@/modules/identity/links';
+import { cost } from '@/modules/identity/passwords';
 import { closeDatabase } from '@/platform/database';
 import { addressOf, withClient } from '../../tools/postgres';
 
@@ -10,6 +12,9 @@ const name = `test_${randomUUID().replaceAll('-', '')}`;
 await withClient(addressOf(port, 'postgres'), (client) =>
   client.query(`CREATE DATABASE "${name}" TEMPLATE "${inject('template')}"`),
 );
+
+cost.N = 2 ** 10;
+answer.milliseconds = 20;
 
 process.env.DATABASE_URL = addressOf(port, name);
 process.env.SITE_URL = 'https://islaya.example';

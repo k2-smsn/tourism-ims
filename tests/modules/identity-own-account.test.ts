@@ -1,8 +1,10 @@
+import { readFile } from 'node:fs/promises';
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { findTampering } from '@/modules/audit';
 import { changePassword, findActor, readOwnAccount, signIn } from '@/modules/identity';
 import { fitsPassword, WRONG_VALUES } from '../support/attacks';
-import { addPerson, outcomeOf, PASSWORD, refusalOf } from '../support/world';
+import { addPerson, outcomeOf, PASSWORD, refusalOf, whileChanging } from '../support/world';
 
 let number = 0;
 const freshVisitor = () => ({ address: `192.0.2.${(number += 1)}` });
@@ -44,6 +46,20 @@ describe('changing a password', () => {
       ['Lantern2027', 'Harvest2028'].map((password) => changePassword(person, here, { current: PASSWORD, password })),
     );
     expect(both.filter((one) => one.status === 'fulfilled')).toHaveLength(1);
+  });
+
+  it('stops when the account is closed in the meantime', async () => {
+    const person = await addPerson('manager');
+    const here = await signIn(freshVisitor(), { email: person.email, password: PASSWORD });
+    const refusal = await whileChanging(sql`UPDATE accounts SET status = 'inactive' WHERE id = ${person.accountId}`, () =>
+      changePassword(person, here, { current: PASSWORD, password: 'Lantern2027' }),
+    );
+    expect(refusal).toMatch(/just changed/);
+  });
+
+  it('keeps the real cost of a guess high', async () => {
+    const source = await readFile('src/modules/identity/passwords.ts', 'utf8');
+    expect(source).toContain('{ N: 2 ** 15, r: 8, p: 3,');
   });
 
   it('shows only the own account', async () => {

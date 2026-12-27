@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
 import { permissionsOf, ROLES, type Actor, type Role } from '@/modules/access';
 import { hashPassword } from '@/modules/identity/passwords';
-import { database } from '@/platform/database';
+import { change, database } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import type { Mail } from '@/platform/mail';
 
@@ -72,6 +72,21 @@ export async function refusalOf(work: () => Promise<unknown>): Promise<string> {
     throw error;
   }
   throw new Error('This was expected to be refused, and it was allowed.');
+}
+
+// Runs some work while somebody else is in the middle of a change. The work has to wait for the change, and then decide
+// with what it finds afterwards. Without a lock it decides too early, every time.
+export async function whileChanging<Result>(statement: SQL, work: () => Promise<Result>): Promise<Outcome<Result>['refusal']> {
+  let started: Promise<PromiseSettledResult<Result>[]> | undefined;
+  await change(async (tx) => {
+    await tx.execute(statement);
+    started = Promise.allSettled([work()]);
+    await new Promise((done) => setTimeout(done, 150));
+  });
+  const [answered] = (await started) ?? [];
+  if (answered?.status !== 'rejected') return null;
+  if (answered.reason instanceof Refusal) return answered.reason.message;
+  throw answered.reason;
 }
 
 // PEOPLE

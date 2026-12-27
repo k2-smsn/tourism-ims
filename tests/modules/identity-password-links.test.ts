@@ -1,9 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choosePassword, findActor, findLink, finishSignUp, requestPasswordLink, requestSignUp, signIn } from '@/modules/identity';
+import { answer } from '@/modules/identity/links';
 import { database } from '@/platform/database';
 import { fitsPassword, WRONG_VALUES } from '../support/attacks';
-import { addPerson, clearMails, linkIn, mails, outcomeOf, PASSWORD, refusalOf } from '../support/world';
+import { addPerson, clearMails, linkIn, mails, outcomeOf, PASSWORD, refusalOf, rows, whileChanging } from '../support/world';
 
 let number = 0;
 const freshEmail = () => `person.${(number += 1)}@islaya.example`;
@@ -28,9 +29,11 @@ describe('choosing a new password', () => {
       { email: freshEmail(), expected: 0 },
     ]) {
       await clearMails();
-      const started = Date.now();
+      answer.milliseconds = 250;
+      const started = performance.now();
       expect((await outcomeOf(() => requestPasswordLink(freshVisitor(), { email }))).refusal).toBeNull();
-      expect(Date.now() - started).toBeGreaterThan(690);
+      expect(performance.now() - started).toBeGreaterThan(240);
+      answer.milliseconds = 20;
       expect(await mails()).toHaveLength(expected);
     }
   });
@@ -55,6 +58,37 @@ describe('choosing a new password', () => {
     const [older, newer] = (await mails()).map(linkIn);
     expect(await findLink('choose_password', older)).toBeNull();
     expect(await findLink('choose_password', newer)).toBe(person.email);
+  });
+
+  it('leaves one working link when two are asked for at the same moment', async () => {
+    const person = await addPerson('customer');
+    await Promise.all([1, 2].map(() => requestPasswordLink(freshVisitor(), { email: person.email })));
+    expect(await rows(sql`SELECT 1 FROM account_links WHERE email = ${person.email} AND used_at IS NULL`)).toHaveLength(1);
+    const ask = () => requestPasswordLink(freshVisitor(), { email: person.email });
+    await whileChanging(sql`UPDATE accounts SET status = 'inactive' WHERE id = ${person.accountId}`, ask);
+    expect(await mails()).toHaveLength(2);
+  });
+
+  it('takes one password when a link is used twice at the same moment', async () => {
+    const person = await addPerson('customer');
+    await requestPasswordLink(freshVisitor(), { email: person.email });
+    const link = linkIn((await mails())[0]);
+    const both = await Promise.allSettled(['Lantern2027', 'Harvest2028'].map((password) => choosePassword(freshVisitor(), { link, password })));
+    expect(both.filter((one) => one.status === 'fulfilled')).toHaveLength(1);
+  });
+
+  it('never opens an account that is closed, or that is being closed', async () => {
+    for (const early of [true, false]) {
+      const person = await addPerson('manager');
+      await clearMails();
+      await requestPasswordLink(freshVisitor(), { email: person.email });
+      const link = linkIn((await mails())[0]);
+      const close = sql`UPDATE accounts SET status = 'inactive' WHERE id = ${person.accountId}`;
+      const choose = () => choosePassword(freshVisitor(), { link, password: 'Lantern2027' });
+      if (early) await database().execute(close);
+      expect(early ? await refusalOf(choose) : await whileChanging(close, choose)).toMatch(/closed/);
+      expect(await rows(sql`SELECT 1 FROM accounts WHERE id = ${person.accountId} AND status = 'inactive'`)).toHaveLength(1);
+    }
   });
 
   it('refuses a link after its time, and a link of the other kind', async () => {

@@ -1,0 +1,53 @@
+import { eq } from 'drizzle-orm';
+import type { Actor } from '@/modules/access';
+import { record } from '@/modules/audit';
+import { change, database } from '@/platform/database';
+import { Refusal } from '@/platform/refusal';
+import { countAttempt, forgetPasswordAttempts } from './attempts';
+import { closeLinks } from './links';
+import { hashPassword, passwordFits, readNewPassword, readPassword } from './passwords';
+import { closeSessions } from './sessions';
+import { accounts } from './tables';
+
+export async function readOwnAccount(actor: Actor): Promise<{ email: string; name: string }> {
+  const [account] = await database().select().from(accounts).where(eq(accounts.id, actor.accountId));
+  if (!account) throw new Refusal('This account no longer exists.');
+  return { email: account.email, name: account.name };
+}
+
+// Every other device is signed out. `sessionCode` is the session that stays.
+export async function changePassword(
+  actor: Actor,
+  sessionCode: string,
+  input: { current: unknown; password: unknown },
+): Promise<void> {
+  const current = readPassword(input.current, 'current');
+  const password = readNewPassword(input.password);
+  if (current === password) throw new Refusal('Choose a password that is different from the current one.', 'password');
+
+  const { email } = await readOwnAccount(actor);
+  // Guessing here counts like guessing at the sign-in page, so an open session is no way around the limit.
+  await countAttempt('password', email, actor.address ?? 'unknown');
+  const [seen] = await database().select().from(accounts).where(eq(accounts.id, actor.accountId));
+  if (!(await passwordFits(current, seen?.passwordHash))) {
+    throw new Refusal('Your current password is incorrect.', 'current');
+  }
+  const passwordHash = await hashPassword(password);
+
+  await change(async (tx) => {
+    const [account] = await tx.select().from(accounts).where(eq(accounts.id, actor.accountId)).for('update');
+    if (!account || account.status !== 'active' || account.passwordHash !== seen?.passwordHash) {
+      throw new Refusal('Your account was just changed. Sign in again.');
+    }
+    await tx.update(accounts).set({ passwordHash }).where(eq(accounts.id, account.id));
+    await closeSessions(tx, account.id, sessionCode);
+    await closeLinks(tx, account.email);
+    record(tx, actor, {
+      action: 'Change password',
+      subject: 'Accounts',
+      subjectId: account.id,
+      summary: `${account.name} changed their password`,
+    });
+  });
+  await forgetPasswordAttempts(email);
+}

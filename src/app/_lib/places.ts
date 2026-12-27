@@ -23,13 +23,15 @@ export const allPlaces: { title: string; places: Place[] }[] = [
       { href: '/staff/quotations', label: 'Quotations', needs: 'quotations.view', waits: 'quotations' },
       { href: '/staff/departures', label: 'Departures', needs: 'departures.view' },
       { href: '/staff/services', label: 'Services', needs: 'catalog.view' },
+      { href: '/staff/trip-report', label: 'Trip report', needs: 'reports.trips' },
     ],
   },
   {
     title: 'Money',
     places: [
-      { href: '/staff/payments', label: 'Payments', needs: 'payments.view' },
-      { href: '/staff/invoices', label: 'Invoices', needs: 'invoices.view' },
+      { href: '/staff/payments', label: 'Payments', needs: 'payments.view', waits: 'payments' },
+      { href: '/staff/invoices', label: 'Invoices', needs: 'invoices.view', waits: 'refunds' },
+      { href: '/staff/money-report', label: 'Money report', needs: 'reports.money' },
     ],
   },
   {

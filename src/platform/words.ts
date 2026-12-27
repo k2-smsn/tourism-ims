@@ -19,3 +19,6 @@ export const showShortDate = (date: string) => shortDay.format(new Date(date));
 
 // An hour of the day, such as 9:00 AM.
 export const showHour = (hour: number) => `${hour % 12 || 12}:00 ${hour < 12 ? 'AM' : 'PM'}`;
+
+const monthNames = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const showMonth = (month: string) => monthNames.format(new Date(`${month}-01`));

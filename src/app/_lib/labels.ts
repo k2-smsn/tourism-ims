@@ -1,3 +1,4 @@
+import type { AppointmentStatus } from '@/modules/appointments';
 import type { BookingStatus, ChangeRequest } from '@/modules/bookings';
 import type { DocumentKind, Scene, ServiceKind, TaskKind } from '@/modules/catalog';
 import type { DepartureStatus } from '@/modules/departures';
@@ -34,6 +35,12 @@ export const leaveStates: Record<Leave['status'], Label> = {
   cancelled: { tone: 'over', label: 'Cancelled' },
 };
 
+export const appointmentStates: Record<AppointmentStatus, Label> = {
+  pending: { tone: 'waiting', label: 'To be confirmed' },
+  confirmed: { tone: 'good', label: 'Confirmed' },
+  completed: { tone: 'over', label: 'Completed' },
+  cancelled: { tone: 'bad', label: 'Cancelled' },
+};
 export const bookingStates: Record<BookingStatus, Label> = {
   pending: { tone: 'waiting', label: 'Waiting for payment' },
   confirmed: { tone: 'good', label: 'Confirmed' },

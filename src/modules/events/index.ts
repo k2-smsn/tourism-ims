@@ -29,8 +29,12 @@ const listeners: { [Name in keyof Events]: (() => Promise<Listener<Name>>)[] } =
   'staff leaves role': [
     async () => (await import('@/modules/departures')).onStaffLeavesRole,
     async () => (await import('@/modules/orders')).onStaffLeavesRole,
+    async () => (await import('@/modules/appointments')).onStaffLeavesRole,
   ],
-  'leave approved': [async () => (await import('@/modules/departures')).onLeaveApproved],
+  'leave approved': [
+    async () => (await import('@/modules/departures')).onLeaveApproved,
+    async () => (await import('@/modules/appointments')).onLeaveApproved,
+  ],
   'departure cancelled': [async () => (await import('@/modules/bookings')).onDepartureCancelled],
   'departure completed': [],
   'group informed': [],

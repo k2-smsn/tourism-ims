@@ -10,6 +10,8 @@ import { requirePageFor } from '../../_lib/session';
 import { Pages, SearchBox } from '../../_parts/filters';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
 import { SplitView } from '../../_parts/split-view';
+import { VisitFields } from '../../_parts/visit-fields';
+import { addAppointmentAction } from '../appointments/actions';
 import { addCustomerAction, editCustomerAction } from './actions';
 
 export const metadata: Metadata = { title: 'Customers' };
@@ -39,7 +41,7 @@ export default async function CustomersPage({ searchParams }: PageProps<'/staff/
       <SplitView
         back={withQuery(path, query, { id: '' })}
         empty="Choose a customer to see their details."
-        detail={chosen && <CustomerDetail customer={chosen} manages={manages} books={actor.permissions.has('bookings.manage')} />}
+        detail={chosen && <CustomerDetail customer={chosen} manages={manages} books={actor.permissions.has('bookings.manage')} receives={actor.permissions.has('appointments.manage')} />}
         list={
           <>
             <SearchBox path={path} query={query} label="Search name, email or phone" />
@@ -86,7 +88,7 @@ function CustomerFields({ customer }: { customer?: Customer }) {
   );
 }
 
-function CustomerDetail({ customer, manages, books }: { customer: Customer; manages: boolean; books: boolean }) {
+function CustomerDetail({ customer, manages, books, receives }: { customer: Customer; manages: boolean; books: boolean; receives: boolean }) {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
@@ -109,11 +111,20 @@ function CustomerDetail({ customer, manages, books }: { customer: Customer; mana
           ]}
         />
       </Panel>
-      {books && (
-        <div>
-          <ButtonLink href={`/staff/bookings/new?customer=${customer.id}`} size="small">
-            Book a trip for them
-          </ButtonLink>
+      {(books || receives) && (
+        <div className="flex flex-wrap gap-3">
+          {books && (
+            <ButtonLink href={`/staff/bookings/new?customer=${customer.id}`} size="small">
+              Book a trip for them
+            </ButtonLink>
+          )}
+          {receives && (
+            <Sheet key={customer.id} open="Plan a visit" look="quiet" size="small" title={`Plan a visit with ${customer.name}`} intro="You receive them, so it is confirmed at once." action={addAppointmentAction} submit="Plan visit">
+              <input type="hidden" name="customerId" value={customer.id} />
+              <VisitFields />
+              <TextArea name="topic" label="What is it about?" required maxLength={500} rows={3} />
+            </Sheet>
+          )}
         </div>
       )}
       {customer.note && (

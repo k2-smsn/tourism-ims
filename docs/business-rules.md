@@ -46,7 +46,7 @@ else is **Needs work**.
 | Refund | Pending, Released | Replaced when the invoice changes first |
 | Travel document | Pending, Verified | Rejected, then replaced |
 | Departure | Open, Closed, Completed | Cancelled before the trip ends |
-| Appointment | Pending, Confirmed, Rescheduled, Completed | Cancelled |
+| Appointment | Pending, Confirmed, Completed | Cancelled. A moved appointment is confirmed |
 | Change request, leave | Pending, Approved | Rejected |
 
 ## Bookings and seats
@@ -88,7 +88,10 @@ else is **Needs work**.
 - A guide cannot have two departures on the same dates. Only the guide informs the group and finishes the departure. The
   manager does it for a departure without a guide.
 - An employee with open work cannot be made inactive or lose the role that the work needs.
-- Appointments last 60 minutes, from the next day up to 90 days ahead.
+- Appointments last 60 minutes, from the next day up to 90 days ahead, Monday to Saturday from 9 AM, with a rest at noon.
+  A customer has up to three at a time. Whoever confirms an appointment receives the customer, and only that person
+  finishes it.
+- Nobody goes on leave or changes roles with an appointment on those days.
 
 ## Quotations
 

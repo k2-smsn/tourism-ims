@@ -12,6 +12,7 @@ export const allPlaces: { title: string; places: Place[] }[] = [
     title: 'Trips',
     places: [
       { href: '/my-trips', label: 'My trips', needs: 'trips.own' },
+      { href: '/appointments', label: 'Office visits', needs: 'trips.own' },
       { href: '/staff/trips', label: 'Coming trips', needs: 'bookings.view' },
       { href: '/staff/bookings', label: 'Bookings', needs: 'bookings.view' },
       { href: '/staff/orders', label: 'Service orders', needs: 'orders.view' },
@@ -32,6 +33,7 @@ export const allPlaces: { title: string; places: Place[] }[] = [
     title: 'People',
     places: [
       { href: '/staff/customers', label: 'Customers', needs: 'customers.view' },
+      { href: '/staff/appointments', label: 'Appointments', needs: 'appointments.view' },
       { href: '/staff/suppliers', label: 'Suppliers', needs: 'suppliers.view' },
       { href: '/staff/employees', label: 'Employees', needs: 'employees.view' },
       { href: '/staff/leave', label: 'My leave', needs: 'leave.request' },

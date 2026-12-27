@@ -16,3 +16,6 @@ export const showDates = (from: string, to: string) => (from === to ? showDate(f
 // Without the weekday and the year, for lists where the day is one detail of many.
 const shortDay = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 export const showShortDate = (date: string) => shortDay.format(new Date(date));
+
+// An hour of the day, such as 9:00 AM.
+export const showHour = (hour: number) => `${hour % 12 || 12}:00 ${hour < 12 ? 'AM' : 'PM'}`;

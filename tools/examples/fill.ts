@@ -1,3 +1,4 @@
+import { addAppointments } from './appointments';
 import { addBookings } from './bookings';
 import { addOrders } from './orders';
 import { addPeople } from './people';
@@ -10,5 +11,6 @@ export async function fillWithExamples(password: string): Promise<string[]> {
   const bookings = await addBookings(people, await addTrips(people));
   await addOrders(people, bookings);
   await addTravelers(people, bookings);
+  await addAppointments(people);
   return Object.values(people).map((person) => person.email);
 }

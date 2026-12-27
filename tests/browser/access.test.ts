@@ -5,8 +5,10 @@ import { expect, signInAs, test } from './world';
 // Who opens each page. Everybody else gets the page of a missing address.
 const pages: Record<string, Role[]> = {
   '/account': [...ROLES],
+  '/appointments': ['customer'],
   '/my-trips': ['customer'],
   '/staff/accounts': ['administrator'],
+  '/staff/appointments': ['manager', 'travel_staff'],
   '/staff/audit': ['administrator', 'manager'],
   '/staff/bookings': ['manager', 'travel_staff'],
   // This page starts from a customer. The first one is part of the example data.

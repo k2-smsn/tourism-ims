@@ -1,0 +1,15 @@
+import { defineConfig, devices } from '@playwright/test';
+import { site } from './tests/browser/settings';
+
+export default defineConfig({
+  testDir: 'tests/browser',
+  fullyParallel: true,
+  workers: 4,
+  reporter: 'line',
+  use: { baseURL: site, trace: 'retain-on-failure' },
+  projects: [
+    { name: 'computer', use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, grep: /@phone/ },
+  ],
+  webServer: { command: 'npx tsx tests/browser/serve.ts', url: `${site}/sign-in`, reuseExistingServer: true, timeout: 60_000 },
+});

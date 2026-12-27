@@ -5,7 +5,7 @@ import { Field, SelectField } from '@/ui/field';
 import { Empty, Facts, LineLink, Lines, Panel } from '@/ui/panel';
 import { Sheet } from '@/ui/sheet';
 import { Status, type Tone } from '@/ui/status';
-import { valueOf, withQuery } from '../../_lib/query';
+import { idOf, pageNumber, valueOf, withQuery } from '../../_lib/query';
 import { requirePageFor } from '../../_lib/session';
 import { plural, showDay, showMoment } from '../../_lib/words';
 import { Choices, Pages, SearchBox } from '../../_parts/filters';
@@ -26,15 +26,14 @@ const staffOptions = STAFF_ROLES.map((role) => ({ value: role, label: roleNames[
 export default async function AccountsPage({ searchParams }: PageProps<'/staff/accounts'>) {
   const actor = await requirePageFor('accounts.manage');
   const query = await searchParams;
-  const page = Number(valueOf(query, 'page')) || 1;
-  const { accounts, total, pages } = await listAccounts(actor, {
+  const { accounts, total, page, pages } = await listAccounts(actor, {
     search: valueOf(query, 'search'),
     role: valueOf(query, 'role'),
     status: valueOf(query, 'status'),
-    page,
+    page: pageNumber(query),
   });
-  const id = valueOf(query, 'id');
-  const chosen = /^\d{1,15}$/.test(id) && Number(id) > 0 ? await findAccount(actor, id) : null;
+  const id = idOf(query);
+  const chosen = id ? await findAccount(actor, id) : null;
 
   return (
     <SignedInFrame actor={actor}>
@@ -89,7 +88,7 @@ export default async function AccountsPage({ searchParams }: PageProps<'/staff/a
                 </Lines>
               )}
             </Panel>
-            <Pages path={path} query={query} page={Math.min(Math.max(1, page), pages)} pages={pages} />
+            <Pages path={path} query={query} page={page} pages={pages} />
           </>
         }
       />

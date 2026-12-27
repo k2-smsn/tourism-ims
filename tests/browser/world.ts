@@ -28,6 +28,7 @@ export async function addPerson(role: Role, name = 'Sam Reyes', status = 'active
     'INSERT INTO accounts (email, name, role, status, password_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id',
     [email, name, role, status, status === 'invited' ? null : await passwordHash],
   );
+  if (role === 'customer') await query('INSERT INTO customers (account_id, name, email) VALUES ($1, $2, $3)', [row?.id, name, email]);
   return { id: Number(row?.id), name, email };
 }
 

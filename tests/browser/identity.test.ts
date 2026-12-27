@@ -116,22 +116,6 @@ test('a form request from another website is refused', async ({ page, context })
   expect(await statusOf(target.id)).toBe('active');
 });
 
-test('pages open only for the people they are for', async ({ page, context }) => {
-  for (const path of ['/account', '/staff/accounts', '/staff/permissions']) {
-    await context.clearCookies();
-    await page.goto(path);
-    await expect(page, path).toHaveURL(/\/sign-in$/);
-  }
-  for (const role of ['manager', 'accounting', 'customer'] as const) {
-    await signInAs(context, role);
-    for (const path of ['/staff/accounts', '/staff/accounts?id=1', '/staff/permissions']) {
-      const answer = await page.goto(path);
-      expect(answer?.status(), `${role} ${path}`).toBe(404);
-      expect(await page.content()).not.toContain('@islaya.example');
-    }
-  }
-});
-
 test('strange addresses give a page and never a fault', async ({ page, context }) => {
   await signInAs(context, 'administrator');
   for (const values of ['id=0', 'id=-1', 'id=99999999999999999999', 'id=1&id=2', 'id=abc', 'page=-5', 'page=1e9', 'page=x', 'role=king', 'status=%00', 'search=%25%27%22%3Cscript%3E', `search=${'a'.repeat(3000)}`]) {

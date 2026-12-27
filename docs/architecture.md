@@ -34,6 +34,14 @@ src/ui         design system. Knows no business rules.
 6. **A module announces what happened.** One table in `src/modules/events` says who reacts to it. The reactions run in the
    same database transaction, so everything is saved or nothing is.
 7. **Outside services sit behind `src/platform`.** Changing the mail service changes one file.
+8. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, sends waiting emails and forgets
+   old visits. Each job can run at any time and as often as wanted.
+
+### How money arrives
+
+Bookings and invoices do not know where money comes from. `billing` owns what is owed, and `settle` is the only way in. A
+proof that accounting checked is one source. Another one, such as an online payment, can be added as its own module
+without a change to bookings, invoices or orders.
 
 ## Design
 

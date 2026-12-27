@@ -1,0 +1,61 @@
+# Islaya
+
+Islaya is a fictional travel agency, and this is the system it runs on. It follows a trip from the first booking to the
+return home, and answers one question for every booking: **can this trip leave, and if not, who has to act?**
+
+All names, contacts and example data are made up.
+
+## What it does
+
+| For | What they do here |
+|---|---|
+| Visitors | See the trips, the open departures and the prices |
+| Customers | Book, pay by bank transfer, list who travels, send documents, ask for a price or an office visit |
+| Travel staff | Prepare the trips assigned to them, price trips on request, check documents, receive customers |
+| Accounting | Check payments, change amounts, send refunds, read the money report |
+| Tour guides | See their departures and group, write to the group, finish the tour |
+| Manager | Plan services and departures, assign work, answer leave, read every report |
+| Administrator | Accounts, role permissions, settings and the audit trail, but no trips and no money |
+
+Each trip has a **readiness ring** with six parts: payment, traveler details, travel documents, reservations, preparation
+and assigned staff. An open part says who has to act and until when.
+
+## Start it
+
+It needs Node.js 24 or newer. The database comes with the packages, so nothing else has to be installed.
+
+```sh
+npm install
+npm run dev
+```
+
+The first start copies `.env.example` to `.env`, creates a local PostgreSQL and opens http://localhost:3000. Fill the empty
+system with example people and trips from a second window:
+
+```sh
+npm run examples
+```
+
+It prints the password and the email address of every example person. To begin with your own administrator instead:
+
+```sh
+npm run admin:invite -- "Ada Reyes" ada@islaya.example
+```
+
+Emails are not sent on a local machine. They are written to `.local/mail`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the database and the app |
+| `npm run jobs` | Runs what belongs to the clock once: unpaid trips, reminders, waiting emails, old visits |
+| `npm run typecheck`, `npm run lint` | Check the types and the borders between the parts |
+| `npm test` | Tests every rule against a real PostgreSQL |
+| `npm run build`, then `npm run test:browser` | Tests the built app in a browser |
+| `npm run test:checks -- <module>` | Takes each check of a module out, one at a time, and proves that a test notices. It needs `npm run test:server` in another window |
+
+## Read more
+
+- [Architecture](docs/architecture.md): how the parts stay apart
+- [Business rules](docs/business-rules.md): what the agency does, and the limits that every module keeps

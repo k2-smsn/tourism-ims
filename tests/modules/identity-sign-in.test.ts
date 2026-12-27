@@ -1,0 +1,113 @@
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { findActor, signIn, signOut } from '@/modules/identity';
+import { database } from '@/platform/database';
+import { WRONG_VALUES } from '../support/attacks';
+import { addPerson, outcomeOf, PASSWORD, refusalOf, rows } from '../support/world';
+
+let number = 0;
+const freshVisitor = () => ({ address: `192.0.2.${(number += 1)}` });
+const AUDIT = ['audit_entries', 'audit_tip'];
+
+describe('signing in', () => {
+  it('opens a session and changes nothing else', async () => {
+    const person = await addPerson('customer');
+    const { changed, result } = await outcomeOf(() => signIn(freshVisitor(), { email: ` ${person.email.toUpperCase()} `, password: PASSWORD }));
+    expect(changed).toEqual(['accounts', ...AUDIT, 'sessions']);
+    expect((await findActor(result ?? '', 'x'))?.accountId).toBe(person.accountId);
+  });
+
+  it('gives one answer for a wrong password and an unknown email', async () => {
+    const person = await addPerson('customer');
+    const wrong = await refusalOf(() => signIn(freshVisitor(), { email: person.email, password: 'Wrong2026' }));
+    const unknown = await refusalOf(() => signIn(freshVisitor(), { email: 'nobody@islaya.example', password: PASSWORD }));
+    const invited = await addPerson('manager', 'invited');
+    const early = await refusalOf(() => signIn(freshVisitor(), { email: invited.email, password: PASSWORD }));
+    expect(new Set([wrong, unknown, early]).size).toBe(1);
+  });
+
+  it('tells that an account is closed only to somebody with the password', async () => {
+    const { email } = await addPerson('manager', 'inactive');
+    expect(await refusalOf(() => signIn(freshVisitor(), { email, password: PASSWORD }))).toMatch(/closed/);
+    expect(await refusalOf(() => signIn(freshVisitor(), { email, password: 'Wrong2026' }))).toMatch(/incorrect/);
+  });
+
+  it('stops after five wrong passwords, also at the same moment, known or not', async () => {
+    const person = await addPerson('customer');
+    for (const email of [person.email, 'stranger@islaya.example']) {
+      const answers = await Promise.all(
+        Array.from({ length: 9 }, () => refusalOf(() => signIn(freshVisitor(), { email, password: 'Wrong2026' }))),
+      );
+      expect(answers.filter((answer) => /incorrect/.test(answer))).toHaveLength(5);
+      expect(answers.filter((answer) => /too many/i.test(answer))).toHaveLength(4);
+    }
+    expect(await refusalOf(() => signIn(freshVisitor(), { email: person.email, password: PASSWORD }))).toMatch(/too many/i);
+    await database().execute(sql`UPDATE attempts SET created_at = created_at - interval '16 minutes'`);
+    await signIn(freshVisitor(), { email: person.email, password: PASSWORD });
+  });
+
+  it('starts counting again after a right password', async () => {
+    const { email } = await addPerson('customer');
+    for (let round = 0; round < 3; round += 1) {
+      for (let turn = 0; turn < 4; turn += 1) await refusalOf(() => signIn(freshVisitor(), { email, password: 'Wrong2026' }));
+      await signIn(freshVisitor(), { email, password: PASSWORD });
+    }
+  });
+
+  it('stops one internet address after thirty', async () => {
+    const visitor = freshVisitor();
+    const answers = await Promise.all(
+      Array.from({ length: 34 }, (_, index) => refusalOf(() => signIn(visitor, { email: `guess.${index}@islaya.example`, password: 'Wrong2026' }))),
+    );
+    expect(answers.filter((answer) => /too many/i.test(answer))).toHaveLength(4);
+  });
+
+  it('refuses wrong values without an error', async () => {
+    const { email } = await addPerson('customer');
+    for (const value of WRONG_VALUES) {
+      await refusalOf(() => signIn(freshVisitor(), { email: value, password: PASSWORD }));
+      await refusalOf(() => signIn(freshVisitor(), { email, password: value }));
+    }
+  });
+
+  it('never stores a password or a session code', async () => {
+    const { email } = await addPerson('customer');
+    const code = await signIn(freshVisitor(), { email, password: PASSWORD });
+    await refusalOf(() => signIn(freshVisitor(), { email: 'secret.word@islaya.example', password: 'Secret-word-1' }));
+    for (const table of ['accounts', 'sessions', 'attempts', 'audit_entries', 'account_links']) {
+      const text = JSON.stringify(await rows(sql`SELECT * FROM ${sql.identifier(table)}`));
+      for (const secret of [PASSWORD, code, 'Secret-word-1', 'secret.word']) expect(text).not.toContain(secret);
+    }
+  });
+});
+
+describe('an open session', () => {
+  it('ends after an hour without use, and use keeps it open', async () => {
+    const { email } = await addPerson('customer');
+    const code = await signIn(freshVisitor(), { email, password: PASSWORD });
+    const wait = (minutes: number) =>
+      database().execute(sql`UPDATE sessions SET last_seen_at = last_seen_at - make_interval(mins => ${minutes})`);
+    await wait(50);
+    expect(await findActor(code, 'x')).not.toBeNull();
+    await wait(50);
+    expect(await findActor(code, 'x')).not.toBeNull();
+    await wait(61);
+    expect(await findActor(code, 'x')).toBeNull();
+  });
+
+  it('is not opened by a code that does not exist, or by the stored hash', async () => {
+    const { email } = await addPerson('customer');
+    await signIn(freshVisitor(), { email, password: PASSWORD });
+    const [stored] = await rows<{ code_hash: string }>(sql`SELECT code_hash FROM sessions LIMIT 1`);
+    for (const code of ['', 'x', stored?.code_hash ?? '', 'a\u0000b', 'x'.repeat(10_000)]) expect(await findActor(code, 'x')).toBeNull();
+  });
+
+  it('is closed by its owner only', async () => {
+    const [person, stranger] = [await addPerson('customer'), await addPerson('customer')];
+    const code = await signIn(freshVisitor(), { email: person.email, password: PASSWORD });
+    expect((await outcomeOf(() => signOut(stranger, code))).changed).toEqual([]);
+    expect((await outcomeOf(() => signOut(person, code))).changed).toEqual([...AUDIT, 'sessions']);
+    expect(await findActor(code, 'x')).toBeNull();
+    expect((await outcomeOf(() => signOut(person, code))).changed).toEqual([]);
+  });
+});

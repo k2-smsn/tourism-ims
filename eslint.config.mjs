@@ -10,7 +10,7 @@ const modules = { group: ['@/modules/*'], message: 'This layer knows no business
 
 const refuse = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
 
-export default [
+const rules = [
   { ignores: ['.*/', 'node_modules/', 'next-env.d.ts', 'test-results/', 'playwright-report/'] },
   ...next,
   ...typescript,
@@ -19,3 +19,5 @@ export default [
   { files: ['src/platform/**'], rules: refuse(modules, pages) },
   { files: ['src/ui/**'], rules: refuse(modules, { group: ['@/app/*', '@/platform/*'], message: 'The design system only draws.' }) },
 ];
+
+export default rules;

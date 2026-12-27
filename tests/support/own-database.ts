@@ -1,0 +1,23 @@
+import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { afterAll, inject } from 'vitest';
+import { closeDatabase } from '@/platform/database';
+import { addressOf, withClient } from '../../tools/postgres';
+
+// Every test file works in its own copy of the empty database, so files can run at the same time.
+const port = inject('postgresPort');
+const name = `test_${randomUUID().replaceAll('-', '')}`;
+await withClient(addressOf(port, 'postgres'), (client) =>
+  client.query(`CREATE DATABASE "${name}" TEMPLATE "${inject('template')}"`),
+);
+
+process.env.DATABASE_URL = addressOf(port, name);
+process.env.SITE_URL = 'https://islaya.example';
+process.env.MAIL_FOLDER = `.local/test-mail/${name}`;
+process.env.VISITOR_ADDRESS_HEADER = 'x-forwarded-for';
+
+afterAll(async () => {
+  await closeDatabase();
+  await withClient(addressOf(port, 'postgres'), (client) => client.query(`DROP DATABASE "${name}" WITH (FORCE)`));
+  await rm(`.local/test-mail/${name}`, { recursive: true, force: true });
+});

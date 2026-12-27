@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import EmbeddedPostgres from 'embedded-postgres';
 import { Client } from 'pg';
 
 export const user = 'islaya';
@@ -9,6 +8,8 @@ export const password = 'islaya';
 
 // Starts a PostgreSQL that belongs to this project and keeps its files inside the folder.
 export async function startPostgres(folder: string, port: number, flags: string[] = []) {
+  // Loaded only where a server is started, because the package watches the end of every process that loads it.
+  const { default: EmbeddedPostgres } = await import('embedded-postgres');
   const server = new EmbeddedPostgres({
     databaseDir: folder,
     user,

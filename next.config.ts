@@ -25,6 +25,8 @@ const frontPagePolicy = [
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   headers: async () => [
     { source: '/:path*', headers: everyPage },
     { source: '/', headers: [{ key: 'Content-Security-Policy', value: frontPagePolicy }] },

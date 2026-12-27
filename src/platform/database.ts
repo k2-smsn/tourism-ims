@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { environment } from './environment';
@@ -16,7 +17,13 @@ export interface Change extends Queries {
 const kept = globalThis as typeof globalThis & { islayaDatabase?: NodePgDatabase & { $client: Pool } };
 
 function connection() {
-  kept.islayaDatabase ??= drizzle(new Pool({ connectionString: environment.databaseUrl, max: 10 }));
+  if (!kept.islayaDatabase) {
+    const pool = new Pool({ connectionString: environment.databaseUrl, max: 10 });
+    // A database that restarts or goes to sleep closes connections that nobody uses. Without a listener that would stop
+    // the whole app. The next query opens a new one. Only the message is logged, because the error holds the password.
+    pool.on('error', (error) => console.error(`A database connection was closed. ${error.message}`));
+    kept.islayaDatabase = drizzle(pool);
+  }
   return kept.islayaDatabase;
 }
 
@@ -39,6 +46,15 @@ function postgresCode(error: unknown): string | undefined {
 
 export function isDuplicate(error: unknown): boolean {
   return postgresCode(error) === UNIQUE_VIOLATION;
+}
+
+// What went wrong, without the values. The original error repeats them, and a passport number does not belong in a log.
+class FailedChange extends Error {
+  readonly code: string | undefined;
+  constructor(error: DrizzleQueryError) {
+    super(`${error.cause?.message ?? 'The query failed.'} The query was: ${error.query}`);
+    this.code = postgresCode(error);
+  }
 }
 
 // Runs a group of changes as one unit: all of them are saved, or none.
@@ -72,6 +88,6 @@ async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (
     if (postgresCode(error) === DEADLOCK) {
       throw new Refusal('Someone else changed this at the same moment. Please try again.');
     }
-    throw error;
+    throw error instanceof DrizzleQueryError ? new FailedChange(error) : error;
   }
 }

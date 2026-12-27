@@ -12,6 +12,11 @@ export interface Events {
   'departure cancelled': { departureId: number; reason: string };
   'departure completed': { departureId: number };
   'group informed': { departureId: number; author: string; text: string };
+  // Money arrived, or the price is different.
+  'invoice changed': { invoiceId: number };
+  'booking confirmed': { bookingId: number };
+  'booking moved': { bookingId: number; from: Day; to: Day };
+  'booking cancelled': { bookingId: number; reason: string };
 }
 
 type Listener<Name extends keyof Events> = (tx: Change, who: Person, event: Events[Name]) => Promise<void>;
@@ -22,9 +27,13 @@ const listeners: { [Name in keyof Events]: (() => Promise<Listener<Name>>)[] } =
   'customer signed up': [async () => (await import('@/modules/customers')).onCustomerSignedUp],
   'staff leaves role': [async () => (await import('@/modules/departures')).onStaffLeavesRole],
   'leave approved': [async () => (await import('@/modules/departures')).onLeaveApproved],
-  'departure cancelled': [],
+  'departure cancelled': [async () => (await import('@/modules/bookings')).onDepartureCancelled],
   'departure completed': [],
   'group informed': [],
+  'invoice changed': [async () => (await import('@/modules/bookings')).onInvoiceChanged],
+  'booking confirmed': [],
+  'booking moved': [],
+  'booking cancelled': [],
 };
 
 // Tells every listener inside the change that is being made. When one of them refuses, nothing is saved.

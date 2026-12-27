@@ -9,6 +9,7 @@ import { addDays, today, type Day } from '@/platform/clock';
 import { change, database, isDuplicate, type Change, type Queries } from '@/platform/database';
 import { optional, readChoice, readComingDay, readId, readText, readWhole } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
+import { showDate } from '@/platform/words';
 import { departures, messages, type Departure, type GroupMessage } from './tables';
 
 // READING
@@ -74,7 +75,7 @@ function requirePlanned(departure: Departure): void {
 }
 
 export const nameOf = async (from: Queries, departure: Departure) =>
-  `${(await serviceById(from, departure.serviceId)).name} on ${departure.startsOn}`;
+  `${(await serviceById(from, departure.serviceId)).name} on ${showDate(departure.startsOn)}`;
 
 export async function addDeparture(actor: Actor, input: { serviceId: unknown; startsOn: unknown; seats: unknown }): Promise<number> {
   requirePermission(actor, 'departures.manage');
@@ -92,7 +93,7 @@ export async function addDeparture(actor: Actor, input: { serviceId: unknown; st
         action: 'Add departure',
         subject: 'Departures',
         subjectId: departure.id,
-        summary: `${service.name} on ${startsOn} with ${seats} seats`,
+        summary: `${service.name} on ${showDate(startsOn)} with ${seats} seats`,
       });
       return departure.id;
     });

@@ -15,6 +15,9 @@ export const environment = {
   get mailFolder() {
     return required('MAIL_FOLDER');
   },
+  get fileFolder() {
+    return required('FILE_FOLDER');
+  },
   get visitorAddressHeader() {
     return required('VISITOR_ADDRESS_HEADER');
   },

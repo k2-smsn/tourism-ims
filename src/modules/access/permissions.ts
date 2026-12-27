@@ -22,6 +22,14 @@ export const PERMISSIONS = {
   'departures.view': { label: 'View departures', roles: ['manager', 'travel_staff'] },
   'departures.manage': { label: 'Plan departures and guides', roles: ['manager'] },
   'departures.guide': { label: 'Guide the departures assigned to them', roles: ['tour_guide'] },
+  'bookings.view': { label: 'View bookings', roles: ['manager', 'travel_staff'] },
+  'bookings.manage': { label: 'Book, move and cancel trips for customers', roles: ['travel_staff'] },
+  'invoices.view': { label: 'View invoices', roles: ['manager', 'travel_staff', 'accounting'] },
+  'invoices.manage': { label: 'Charge, discount and refund', roles: ['accounting'] },
+  'payments.view': { label: 'View payment proofs', roles: ['manager', 'accounting'] },
+  'payments.check': { label: 'Check payment proofs', roles: ['accounting'] },
+  'payments.send': { label: 'Send payment proofs', roles: ['customer', 'travel_staff'] },
+  'trips.own': { label: 'Book and manage their own trips', roles: ['customer'] },
   'profile.own': { label: 'Edit their own details', roles: ['customer'] },
 } as const satisfies Record<string, { label: string; roles: readonly Role[] }>;
 

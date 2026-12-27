@@ -39,11 +39,11 @@ else is **Needs work**.
 | Record | Path | Other ends |
 |---|---|---|
 | Quotation | Requested, Sent, Accepted | Declined, Expired |
-| Booking | Pending, Confirmed, Rescheduled, Completed | Cancelled before completion |
+| Booking | Pending, Confirmed, Completed | Cancelled before completion. A moved trip keeps its state |
 | Service order | Pending, Assigned, In progress, Completed | On hold, Cancelled with its booking |
 | Task | To do, Done | Skipped. Both can be reopened |
-| Payment | Pending, Verified | Rejected with a reason |
-| Refund | Pending, Verified when released | Rejected when the invoice changes first |
+| Payment proof | Pending, Verified | Rejected with a reason |
+| Refund | Pending, Released | Replaced when the invoice changes first |
 | Travel document | Pending, Verified | Rejected, then replaced |
 | Departure | Open, Closed, Completed | Cancelled before the trip ends |
 | Appointment | Pending, Confirmed, Rescheduled, Completed | Cancelled |
@@ -57,7 +57,8 @@ else is **Needs work**.
 - Verified payments that cover the down payment confirm the booking and open its service order with the standard tasks.
   Staff can confirm without a payment by giving a reason.
 - A customer cancels an unpaid booking at once. After a payment they send a request, and travel staff answer it.
-- A booking is not cancelled while a payment is being checked.
+- A booking is not cancelled while a payment is being checked. When the agency cancels a departure, a payment that is
+  checked later is refunded in full.
 - Rescheduling moves the due dates and open tasks with the trip, and can add a fee of PHP 500.
 - Trips can be booked from tomorrow up to two years ahead.
 

@@ -11,4 +11,8 @@ export const plural = (count: number, one: string, many = `${one}s`) => `${count
 // Days are stored without a time, so they are read in the zone that keeps the date.
 const calendarDay = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 export const showDate = (date: string) => calendarDay.format(new Date(date));
-export const showDates = (from: string, to: string) => (from === to ? showDate(from) : `${showDate(from)} to ${showDate(to)}`);
+export const showDates = (from: string, to: string) => (from === to ? showDate(from) : calendarDay.formatRange(new Date(from), new Date(to)));
+
+// Without the weekday and the year, for lists where the day is one detail of many.
+const shortDay = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+export const showShortDate = (date: string) => shortDay.format(new Date(date));

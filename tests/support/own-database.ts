@@ -19,10 +19,12 @@ answer.milliseconds = 20;
 process.env.DATABASE_URL = addressOf(port, name);
 process.env.SITE_URL = 'https://islaya.example';
 process.env.MAIL_FOLDER = `.local/test-mail/${name}`;
+process.env.FILE_FOLDER = `.local/test-files/${name}`;
 process.env.VISITOR_ADDRESS_HEADER = 'x-forwarded-for';
 
 afterAll(async () => {
   await closeDatabase();
   await withClient(addressOf(port, 'postgres'), (client) => client.query(`DROP DATABASE "${name}" WITH (FORCE)`));
   await rm(`.local/test-mail/${name}`, { recursive: true, force: true });
+  await rm(`.local/test-files/${name}`, { recursive: true, force: true });
 });

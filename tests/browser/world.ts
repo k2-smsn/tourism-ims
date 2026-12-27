@@ -5,9 +5,9 @@ import type { Client, QueryResultRow } from 'pg';
 import { withClient } from '../../tools/postgres';
 import type { Role } from '../../src/modules/access/roles';
 import { hashOf, newCode } from '../../src/modules/identity/codes';
-import { environment, site } from './settings';
+import { environment, PASSWORD, site } from './settings';
 
-export const PASSWORD = 'Harbour2026';
+export { PASSWORD };
 // The hash of the password above, so the tests do not compute it for every person.
 let passwordHash: Promise<string> | undefined;
 

@@ -15,6 +15,7 @@
     "test:browser": "playwright test",
     "test:server": "tsx tools/test-postgres.ts",
     "test:checks": "tsx tools/remove-checks.ts",
+    "examples": "tsx tools/example-data.ts",
     "admin:invite": "tsx tools/invite-admin.ts"
   },
   "dependencies": {

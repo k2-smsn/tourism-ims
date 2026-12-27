@@ -9,5 +9,8 @@ export const environment = {
   DATABASE_URL: addressOf(postgresPort, 'browser'),
   SITE_URL: site,
   MAIL_FOLDER: resolve('.local/browser-mail'),
+  FILE_FOLDER: resolve('.local/browser-files'),
   VISITOR_ADDRESS_HEADER: 'x-forwarded-for',
 };
+
+export const PASSWORD = 'Harbour2026';

@@ -17,11 +17,13 @@ const pages: Record<string, Role[]> = {
   '/staff/guide': ['tour_guide'],
   '/staff/invoices': ['manager', 'travel_staff', 'accounting'],
   '/staff/leave': ['travel_staff', 'accounting', 'tour_guide'],
+  '/staff/orders': ['manager', 'travel_staff'],
   '/staff/payments': ['manager', 'accounting'],
   '/staff/permissions': ['administrator'],
   '/staff/quotations': ['manager', 'travel_staff'],
   '/staff/services': ['manager', 'travel_staff'],
   '/staff/settings': ['administrator'],
+  '/staff/suppliers': ['manager', 'travel_staff'],
 };
 const publicPages = ['/', '/choose-password', '/contact', '/forgot-password', '/sign-in', '/sign-up', '/sign-up/finish', '/trips'];
 

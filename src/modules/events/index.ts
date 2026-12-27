@@ -17,6 +17,7 @@ export interface Events {
   'booking confirmed': { bookingId: number };
   'booking moved': { bookingId: number; from: Day; to: Day };
   'booking cancelled': { bookingId: number; reason: string };
+  'order completed': { orderId: number; bookingId: number };
 }
 
 type Listener<Name extends keyof Events> = (tx: Change, who: Person, event: Events[Name]) => Promise<void>;
@@ -25,15 +26,19 @@ type Listener<Name extends keyof Events> = (tx: Change, who: Person, event: Even
 // A listener is loaded when it is needed, because it may use the module that announced.
 const listeners: { [Name in keyof Events]: (() => Promise<Listener<Name>>)[] } = {
   'customer signed up': [async () => (await import('@/modules/customers')).onCustomerSignedUp],
-  'staff leaves role': [async () => (await import('@/modules/departures')).onStaffLeavesRole],
+  'staff leaves role': [
+    async () => (await import('@/modules/departures')).onStaffLeavesRole,
+    async () => (await import('@/modules/orders')).onStaffLeavesRole,
+  ],
   'leave approved': [async () => (await import('@/modules/departures')).onLeaveApproved],
   'departure cancelled': [async () => (await import('@/modules/bookings')).onDepartureCancelled],
   'departure completed': [],
   'group informed': [],
   'invoice changed': [async () => (await import('@/modules/bookings')).onInvoiceChanged],
-  'booking confirmed': [],
-  'booking moved': [],
-  'booking cancelled': [],
+  'booking confirmed': [async () => (await import('@/modules/orders')).onBookingConfirmed],
+  'booking moved': [async () => (await import('@/modules/orders')).onBookingMoved],
+  'booking cancelled': [async () => (await import('@/modules/orders')).onBookingCancelled],
+  'order completed': [async () => (await import('@/modules/bookings')).onOrderCompleted],
 };
 
 // Tells every listener inside the change that is being made. When one of them refuses, nothing is saved.

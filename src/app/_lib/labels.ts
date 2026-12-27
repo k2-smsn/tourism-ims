@@ -2,8 +2,10 @@ import type { BookingStatus, ChangeRequest } from '@/modules/bookings';
 import type { DocumentKind, Scene, ServiceKind, TaskKind } from '@/modules/catalog';
 import type { DepartureStatus } from '@/modules/departures';
 import type { Leave } from '@/modules/employees';
+import type { OrderState, Task } from '@/modules/orders';
 import type { ProofStatus } from '@/modules/payment-proofs';
 import type { QuotationState } from '@/modules/quotations';
+import type { SupplierKind } from '@/modules/suppliers';
 import type { Tone } from '@/ui/status';
 
 // How states and kinds are written for people, in one place, so a word means the same on every page.
@@ -41,6 +43,26 @@ export const requestStates: Record<ChangeRequest['status'], Label> = {
   pending: { tone: 'waiting', label: 'Waiting for an answer' },
   approved: { tone: 'good', label: 'Done' },
   rejected: { tone: 'bad', label: 'Not possible' },
+};
+export const orderStates: Record<OrderState, Label> = {
+  unassigned: { tone: 'waiting', label: 'Unassigned' },
+  assigned: { tone: 'waiting', label: 'Assigned' },
+  in_progress: { tone: 'waiting', label: 'In progress' },
+  on_hold: { tone: 'over', label: 'On hold' },
+  completed: { tone: 'good', label: 'Completed' },
+  cancelled: { tone: 'bad', label: 'Cancelled' },
+};
+export const taskStates: Record<Task['status'], Label> = {
+  to_do: { tone: 'waiting', label: 'To do' },
+  done: { tone: 'good', label: 'Done' },
+  skipped: { tone: 'over', label: 'Skipped' },
+};
+export const supplierNames: Record<SupplierKind, string> = {
+  transport: 'Transport',
+  rooms: 'Rooms',
+  activity: 'Boats and activities',
+  food: 'Food',
+  other: 'Something else',
 };
 export const quotationStates: Record<QuotationState, Label> = {
   requested: { tone: 'waiting', label: 'Waiting for a price' },

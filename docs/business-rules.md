@@ -40,7 +40,7 @@ else is **Needs work**.
 |---|---|---|
 | Quotation | Requested, Sent, Accepted | Declined, Expired |
 | Booking | Pending, Confirmed, Completed | Cancelled before completion. A moved trip keeps its state |
-| Service order | Pending, Assigned, In progress, Completed | On hold, Cancelled with its booking |
+| Service order | Unassigned, Assigned, In progress, Completed | On hold, Cancelled with its booking |
 | Task | To do, Done | Skipped. Both can be reopened |
 | Payment proof | Pending, Verified | Rejected with a reason |
 | Refund | Pending, Released | Replaced when the invoice changes first |
@@ -76,8 +76,9 @@ else is **Needs work**.
 
 - One employee works on an order. Only that person changes it. The manager assigns it and does not do the work.
 - Before somebody is assigned, any travel staff can check documents on the booking.
-- An order is completed when the invoice is fully paid, nothing is being checked or owed back, no task is open, and a
-  scheduled tour has ended.
+- An order is completed when the trip is over, the invoice is fully paid, nothing is being checked or owed back, and no
+  task is open. For a scheduled tour, the guide finishes the departure first. A completed order completes the booking.
+- A reservation is done with the name of a supplier and their reference. A skipped task needs a reason.
 - Changing the name, birthdate or passport of a traveler sends verified documents back for a check.
 - An ID or passport opens only for the customer and travel staff. A payment proof opens only for the customer,
   accounting and the manager.

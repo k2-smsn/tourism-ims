@@ -95,7 +95,7 @@ attackActions(
       run: confirmBooking,
       who: ['travel_staff'],
       good: async () => ({ bookingId: (await addBooking()).bookingId, reason: 'Pays on arrival' }),
-      changes: ['bookings'],
+      changes: ['bookings', 'service_orders'],
       accepts: { reason: fitsText(300) },
     },
     moveBooking: {
@@ -120,12 +120,13 @@ attackActions(
       run: answerRequest,
       who: ['travel_staff'],
       good: async () => ({ requestId: (await asked('cancel')).requestId, decision: 'approved', answer: 'Done', fee: '' }),
-      changes: ['bookings', 'change_requests', 'departures', 'invoice_lines', 'invoices', 'refunds'],
+      changes: ['bookings', 'change_requests', 'departures', 'invoice_lines', 'invoices', 'refunds', 'service_orders'],
       optional: ['answer', 'fee'],
       accepts: { answer: fitsText(300) },
     },
   },
-  ['bookingsByIds', 'bookingsOfDepartures', 'createBooking', 'onDepartureCancelled', 'onInvoiceChanged', 'releaseUnpaidBookings'],
+  ['bookingsByIds', 'bookingsOfDepartures', 'createBooking', 'lockBooking', 'onDepartureCancelled', 'onInvoiceChanged',
+    'onOrderCompleted', 'releaseUnpaidBookings'],
 );
 
 describe('booking a trip', () => {

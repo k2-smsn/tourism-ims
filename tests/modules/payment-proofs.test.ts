@@ -121,7 +121,7 @@ describe('checking a payment', () => {
   it('settles the invoice and confirms the trip', async () => {
     const trip = await sent();
     const { changed } = await outcomeOf(async () => checkProof(await accountant(), { proofId: trip.proofId, decision: 'verified', reason: 'ignored' }));
-    expect(changed).toEqual(['audit_entries', 'audit_tip', 'bookings', 'payment_proofs', 'payments']);
+    expect(changed).toEqual(['audit_entries', 'audit_tip', 'bookings', 'payment_proofs', 'payments', 'service_orders']);
     expect(await balanceOf(database(), trip.invoiceId)).toMatchObject({ paid: 600_000, waiting: 0 });
     expect(await statusOf(trip.bookingId)).toBe('confirmed');
   });

@@ -1,9 +1,9 @@
 import { and, asc, eq, inArray, lt } from 'drizzle-orm';
-import { theSystem, type Person } from '@/modules/audit';
+import { record, theSystem, type Person } from '@/modules/audit';
 import { balanceOf } from '@/modules/billing';
 import { clock } from '@/platform/clock';
 import { change, database, type Change } from '@/platform/database';
-import { cancel, confirm, lockBooking } from './steps';
+import { cancel, confirm, lockBooking, nameOf } from './steps';
 import { bookings } from './tables';
 
 // WHAT HAPPENS BY ITSELF
@@ -30,6 +30,17 @@ export async function onDepartureCancelled(
     if (booking.status === 'cancelled') continue;
     await cancel(tx, who, booking, { refundPercent: 100, reason });
   }
+}
+
+// A booking ends when the work for it is finished.
+export async function onOrderCompleted(tx: Change, who: Person, { bookingId }: { bookingId: number }): Promise<void> {
+  const [booking] = await tx
+    .update(bookings)
+    .set({ status: 'completed' })
+    .where(and(eq(bookings.id, bookingId), eq(bookings.status, 'confirmed')))
+    .returning();
+  if (!booking) throw new Error(`Booking ${bookingId} is not confirmed.`);
+  record(tx, who, { action: 'Complete booking', subject: 'Bookings', subjectId: bookingId, summary: await nameOf(tx, booking) });
 }
 
 // Gives back the seats of bookings that nobody paid for in time. A booking with any payment stays for staff to decide.

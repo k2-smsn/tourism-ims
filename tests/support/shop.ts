@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { bookTrip } from '@/modules/bookings';
-import { addService, publishService, type ServiceKind } from '@/modules/catalog';
+import { bookTrip, confirmBooking } from '@/modules/bookings';
+import { addService, addServiceTask, publishService, type ServiceKind } from '@/modules/catalog';
 import { addDeparture, assignGuide } from '@/modules/departures';
+import { assignOrder } from '@/modules/orders';
 import { checkProof, sendProof } from '@/modules/payment-proofs';
+import { addSupplier } from '@/modules/suppliers';
 import { addDays, today } from '@/platform/clock';
-import { addPerson, one, type TestPerson } from './world';
+import { addPerson, one, rows, type TestPerson } from './world';
 
 // Things to sell, made through the modules that own them.
 
@@ -76,3 +78,30 @@ export async function pay(trip: Pick<TestTrip, 'customer' | 'invoiceId'>, amount
 
 export const statusOf = async (bookingId: number) =>
   (await one<{ status: string }>(sql`SELECT status FROM bookings WHERE id = ${bookingId}`)).status;
+
+// ORDERS
+
+let supplier = 0;
+export async function addSupplierFor(staff: TestPerson): Promise<number> {
+  return addSupplier(staff, { name: `Boats ${(supplier += 1)}`, kind: 'transport', contact: '', phone: '', email: '', note: '' });
+}
+
+export interface TestOrder extends TestTrip {
+  orderId: number;
+  // The first is a reservation, and the second is a preparation.
+  taskIds: number[];
+}
+
+// A confirmed trip with one task of each kind, given to this person when there is one. It is fully paid, or trusted.
+export async function addOrder(person?: TestPerson, options: { inDays?: number; trusted?: boolean } = {}): Promise<TestOrder> {
+  const serviceId = await addTrip();
+  await addServiceTask(await manager(), { serviceId, kind: 'reservation', title: 'Book the boat', daysBefore: 20 });
+  await addServiceTask(await manager(), { serviceId, kind: 'preparation', title: 'Send the list', daysBefore: 5 });
+  const trip = await addBooking({ departureId: await addTour({ serviceId, inDays: options.inDays }) });
+  if (options.trusted) await confirmBooking(await addPerson('travel_staff'), { bookingId: trip.bookingId, reason: 'Pays on arrival' });
+  else await pay(trip, '20,000');
+  const { id } = await one<{ id: string }>(sql`SELECT id FROM service_orders WHERE booking_id = ${trip.bookingId}`);
+  const found = await rows<{ id: string }>(sql`SELECT id FROM order_tasks WHERE order_id = ${id} ORDER BY id`);
+  if (person) await assignOrder(await manager(), { orderId: id, accountId: person.accountId });
+  return { ...trip, orderId: Number(id), taskIds: found.map((task) => Number(task.id)) };
+}

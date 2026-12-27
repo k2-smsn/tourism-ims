@@ -1,6 +1,6 @@
 export { answerRequest, bookForCustomer, cancelBooking, confirmBooking, moveBooking } from './desk';
 export { bookTrip, cancelOwnTrip, requestChange } from './own-trips';
-export { onDepartureCancelled, onInvoiceChanged, releaseUnpaidBookings } from './reactions';
+export { onDepartureCancelled, onInvoiceChanged, onOrderCompleted, releaseUnpaidBookings } from './reactions';
 export { bookingsByIds, bookingsOfDepartures, findBooking, findOwnTrip, listBookings, listOwnTrips, type BookingView } from './reading';
-export { createBooking } from './steps';
+export { createBooking, lockBooking } from './steps';
 export { BOOKING_STATUSES, type Booking, type BookingStatus, type ChangeRequest } from './tables';

@@ -7,7 +7,7 @@ import type { Role } from '../../src/modules/access/roles';
 import { hashOf, newCode } from '../../src/modules/identity/codes';
 import { environment, PASSWORD, site } from './settings';
 
-export { PASSWORD };
+export { PASSWORD, site };
 // The hash of the password above, so the tests do not compute it for every person.
 let passwordHash: Promise<string> | undefined;
 

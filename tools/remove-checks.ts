@@ -18,7 +18,7 @@ const copies = join('.local', 'checks', module);
 const kinds = [
   { name: 'refusal', find: /throw new Refusal\(/g, replace: 'void new Refusal(' },
   { name: 'permission', find: /^( *)require(?:Permission|OneOf)\(/gm, replace: '$1void (' },
-  { name: 'lock', find: /\.for\('update'[^)]*\)/g, replace: '' },
+  { name: 'lock', find: /\.for\('(?:no key )?update'[^)]*\)/g, replace: '' },
 ];
 
 interface Removal {

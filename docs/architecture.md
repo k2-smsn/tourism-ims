@@ -1,0 +1,44 @@
+# Architecture
+
+Islaya is a fictional travel agency. This system runs its trips from the first booking to the return home, and answers
+one question for every booking: **can this trip leave, and if not, who has to act?**
+
+The rules of the business are in [business-rules.md](business-rules.md). All names, contacts and example data are made
+up.
+
+## Stack
+
+| Part | Choice |
+|---|---|
+| App | Next.js (App Router), React, TypeScript strict |
+| Database | PostgreSQL 17, with Drizzle for queries and plain SQL files for changes to the tables |
+| Sign-in | Sessions stored in PostgreSQL |
+| Tests | Vitest for module rules, Playwright for the browser |
+
+## How the parts stay apart
+
+```
+src/app        pages and form actions. Reads the form, calls a module, shows the result.
+src/modules    one folder for each module. Owns its rules and its tables.
+src/platform   database, mail, settings of the environment. Knows no business rules.
+src/ui         design system. Knows no business rules.
+```
+
+1. **A module is used only through its `index.ts`.** Its other files are private, and ESLint refuses anything else.
+2. **A table has one owner.** Another module asks the owner instead of reading or writing the table.
+3. **Modules never import pages or Next.js**, so the same rule can serve a page, a scheduled job and a webhook.
+4. **The module checks who is asking.** Every function that shows or changes something for a signed-in person takes that
+   person as its first argument. A page that forgets a check cannot open a door.
+5. **Outside services sit behind `src/platform`.** Changing the mail service changes one file.
+
+## Design
+
+The design puts the trip first and keeps controls quiet until they are needed.
+
+1. **One main action on a screen.** Everything else is visibly secondary.
+2. **Clear before clever.** Words say what happens. Colour is never the only sign.
+3. **Show a little, then more.** A list opens a detail, and a detail opens a form.
+4. **Forgiving.** Typed values survive a mistake, and a step that cannot be undone asks first.
+5. **For everybody.** Keyboard, screen reader, large text, light and dark, and less motion for people who ask for it.
+
+The mark of Islaya is the **readiness ring**: six parts that close as a trip gets ready.

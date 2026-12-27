@@ -1,0 +1,99 @@
+# Business rules
+
+What the agency does, and the limits that every module keeps.
+
+## Roles
+
+Each kind of work belongs to one role. Nobody approves their own request, and seniority does not open other jobs.
+
+| Role | Work |
+|---|---|
+| Administrator | Accounts, role permissions, settings, audit trail. Sees no trips and no money |
+| Manager | Services, departures, employees, assigning orders, announcements, all reports, audit trail |
+| Travel staff | Customers, quotations, appointments, bookings, suppliers, the orders assigned to them |
+| Accounting | Invoices, charges, payment checks, refunds, financial reports |
+| Tour guide | The departures assigned to them |
+| Customer | Their own trips |
+
+Customers can be viewed by the manager, travel staff and accounting. Invoices can be viewed by the same three.
+A role permission can be taken away and given back, but never given to a role whose job it is not.
+
+## Trip readiness
+
+Six checks. Each has a state in words, somebody who has to act, and a due date.
+
+| Check | Done when | Acts | Due |
+|---|---|---|---|
+| Payment | Nothing is owed | Customer, or staff while a payment is being checked | Next payment date |
+| Traveler details | Everybody on the booking is listed | Customer | 14 days before travel |
+| Travel documents | Every needed document is verified, and passports last six months after the trip | Customer, or staff while files wait for a check | 14 days before travel |
+| Reservations | No open supplier task | Staff | First open task |
+| Preparation | No other open task | Staff | First open task |
+| Assigned staff | An employee is assigned, and a guide for a scheduled tour | Staff | 10 days before travel |
+
+Everything done means **Ready**. A late check, or an open one within seven days of travel, means **At risk**. Anything
+else is **Needs work**.
+
+## How records move
+
+| Record | Path | Other ends |
+|---|---|---|
+| Quotation | Requested, Sent, Accepted | Declined, Expired |
+| Booking | Pending, Confirmed, Rescheduled, Completed | Cancelled before completion |
+| Service order | Pending, Assigned, In progress, Completed | On hold, Cancelled with its booking |
+| Task | To do, Done | Skipped. Both can be reopened |
+| Payment | Pending, Verified | Rejected with a reason |
+| Refund | Pending, Verified when released | Rejected when the invoice changes first |
+| Travel document | Pending, Verified | Rejected, then replaced |
+| Departure | Open, Closed, Completed | Cancelled before the trip ends |
+| Appointment | Pending, Confirmed, Rescheduled, Completed | Cancelled |
+| Change request, leave | Pending, Approved | Rejected |
+
+## Bookings and seats
+
+- A booking has one service, one invoice and, once confirmed, one service order.
+- Seats are held while a booking is unpaid, for 48 hours. A booking with any payment is never released by itself.
+- A customer holds seats for up to three unpaid bookings. A booking takes up to 50 people.
+- Verified payments that cover the down payment confirm the booking and open its service order with the standard tasks.
+  Staff can confirm without a payment by giving a reason.
+- A customer cancels an unpaid booking at once. After a payment they send a request, and travel staff answer it.
+- A booking is not cancelled while a payment is being checked.
+- Rescheduling moves the due dates and open tasks with the trip, and can add a fee of PHP 500.
+- Trips can be booked from tomorrow up to two years ahead.
+
+## Money
+
+- The down payment is a percentage of the service, usually 30. The balance is due 15 days before travel. A trip too
+  close for a second payment is paid in full at once.
+- A payment is at least one peso and never more than what is left. Up to three can wait for a check on one booking.
+- The same reference number counts once for a customer, unless the first was rejected.
+- Refunds: all of it 30 days or more before travel, half from 15 days, nothing after that. A trip cancelled by the
+  agency is refunded in full. Money above the price is always returned.
+- Travel staff never change amounts. Only accounting verifies, charges and refunds.
+
+## Orders, travelers and employees
+
+- One employee works on an order. Only that person changes it. The manager assigns it and does not do the work.
+- Before somebody is assigned, any travel staff can check documents on the booking.
+- An order is completed when the invoice is fully paid, nothing is being checked or owed back, no task is open, and a
+  scheduled tour has ended.
+- Changing the name, birthdate or passport of a traveler sends verified documents back for a check.
+- An ID or passport opens only for the customer and travel staff. A payment proof opens only for the customer,
+  accounting and the manager.
+- A guide cannot have two departures on the same dates. Only the guide informs the group and finishes the departure. The
+  manager does it for a departure without a guide.
+- An employee with open work cannot be made inactive or lose the role that the work needs.
+- Appointments last 60 minutes, from the next day up to 90 days ahead.
+
+## Quotations
+
+- Only services on request are priced with a quotation. It is valid for seven days.
+- The price of a sent quotation changes only by sending it again.
+- A customer has up to five quotation requests waiting. A quotation covers up to 100 people.
+
+## Audit trail
+
+- It says who did what, when, and what changed. It says that a passport number, birthdate, address, special need or
+  emergency contact changed, but not what it is.
+- Opening a travel document or a payment proof is recorded.
+- Nobody can edit or delete an entry, and a change made around the system can be found.

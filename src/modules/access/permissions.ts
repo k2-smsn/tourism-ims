@@ -14,6 +14,14 @@ export const PERMISSIONS = {
   'audit.view': { label: 'View the audit trail', roles: ['administrator', 'manager'] },
   'customers.view': { label: 'View customers', roles: ['manager', 'travel_staff', 'accounting'] },
   'customers.manage': { label: 'Add and edit customers', roles: ['travel_staff'] },
+  'employees.view': { label: 'View employees and their leave', roles: ['manager'] },
+  'leave.request': { label: 'Ask for leave', roles: ['travel_staff', 'accounting', 'tour_guide'] },
+  'leave.answer': { label: 'Answer leave requests', roles: ['manager'] },
+  'catalog.view': { label: 'View services', roles: ['manager', 'travel_staff'] },
+  'catalog.manage': { label: 'Add and edit services', roles: ['manager'] },
+  'departures.view': { label: 'View departures', roles: ['manager', 'travel_staff'] },
+  'departures.manage': { label: 'Plan departures and guides', roles: ['manager'] },
+  'departures.guide': { label: 'Guide the departures assigned to them', roles: ['tour_guide'] },
   'profile.own': { label: 'Edit their own details', roles: ['customer'] },
 } as const satisfies Record<string, { label: string; roles: readonly Role[] }>;
 
@@ -47,6 +55,11 @@ export async function permissionsOf(role: Role): Promise<Set<Permission>> {
 
 export function requirePermission(actor: Actor, permission: Permission): void {
   if (!actor.permissions.has(permission)) throw new Refusal('Your role does not include this.');
+}
+
+// For work that one of several jobs may do. The function that asks then checks which record it is.
+export function requireOneOf(actor: Actor, ...permissions: Permission[]): void {
+  if (!permissions.some((permission) => actor.permissions.has(permission))) throw new Refusal('Your role does not include this.');
 }
 
 export interface PermissionRow {

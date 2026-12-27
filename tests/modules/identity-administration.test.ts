@@ -59,6 +59,7 @@ attackActions(
   },
   // These belong to visitors or to everybody, and have their own tests.
   [
+    'accountNames', 'lockStaffMember', 'staffMembers',
     'changePassword', 'choosePassword', 'findActor', 'findLink', 'finishSignUp', 'inviteFirstAdministrator',
     'readOwnAccount', 'renameAccount', 'requestPasswordLink', 'requestSignUp', 'signIn', 'signOut',
   ],

@@ -1,6 +1,7 @@
 import { and, asc, count, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
 import { requirePermission, roleNames, ROLES, STAFF_ROLES, type Actor, type Role } from '@/modules/access';
 import { record } from '@/modules/audit';
+import { announce } from '@/modules/events';
 import { change, database, isDuplicate, type Change } from '@/platform/database';
 import { readChoice, readEmail, readId, readPersonName } from '@/platform/input';
 import { containing, pageOf, type Pages } from '@/platform/lists';
@@ -146,6 +147,7 @@ export async function changeRole(actor: Actor, input: { accountId: unknown; role
   await changeAccount(actor, input.accountId, async (tx, account) => {
     if (account.role === 'customer') throw new Refusal('A customer account cannot become a staff account.');
     if (account.role === role) throw new Refusal(`This account already has the role ${roleNames[role]}.`, 'role');
+    await announce(tx, actor, 'staff leaves role', { accountId: account.id, name: account.name, role: account.role });
     await tx.update(accounts).set({ role }).where(eq(accounts.id, account.id));
     record(tx, actor, {
       action: 'Change role',
@@ -162,6 +164,7 @@ export async function changeRole(actor: Actor, input: { accountId: unknown; role
 export async function closeAccount(actor: Actor, input: { accountId: unknown }): Promise<void> {
   await changeAccount(actor, input.accountId, async (tx, account) => {
     if (account.status === 'inactive') throw new Refusal('This account is already closed.');
+    await announce(tx, actor, 'staff leaves role', { accountId: account.id, name: account.name, role: account.role });
     await tx.update(accounts).set({ status: 'inactive' }).where(eq(accounts.id, account.id));
     await closeSessions(tx, account.id);
     await closeLinks(tx, account.email);

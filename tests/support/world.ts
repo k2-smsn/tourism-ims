@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
 import { permissionsOf, ROLES, type Actor, type Role } from '@/modules/access';
 import { hashPassword } from '@/modules/identity/passwords';
+import { clock } from '@/platform/clock';
 import { change, database } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import type { Mail } from '@/platform/mail';
@@ -141,4 +142,18 @@ export function linkIn(mail: Mail | undefined): string {
   const code = mail?.text.match(/link=([\w-]+)/)?.[1];
   if (!code) throw new Error('The email has no link.');
   return code;
+}
+
+// TIME
+
+// Runs some work on another day and comes back.
+export async function daysLater<Result>(days: number, work: () => Promise<Result>): Promise<Result> {
+  const before = clock.now;
+  const now = before().getTime();
+  clock.now = () => new Date(now + days * 24 * 60 * 60 * 1000);
+  try {
+    return await work();
+  } finally {
+    clock.now = before;
+  }
 }

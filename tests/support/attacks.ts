@@ -79,6 +79,14 @@ export function attackActions(module: string, exported: object, actions: Record<
           });
         }
 
+        it('is refused for the right person when the permission is taken away', async () => {
+          const actor = await addPerson(action.who[0] ?? 'administrator');
+          const input = await action.good(actor);
+          const { refusal, changed } = await outcomeOf(() => action.run({ ...actor, permissions: new Set() }, input as never));
+          expect(refusal).toMatch(/your role does not include/i);
+          expect(changed).toEqual([]);
+        });
+
         it('refuses every wrong value with a message', async () => {
           const actor = await addPerson(action.who[0] ?? 'administrator');
           const good = await action.good(actor);

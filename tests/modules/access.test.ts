@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import * as access from '@/modules/access';
-import { permissionKeys, PERMISSIONS, permissionsOf, requirePermission, ROLES, setPermission, type Role } from '@/modules/access';
+import { permissionKeys, PERMISSIONS, permissionsOf, requireOneOf, requirePermission, ROLES, setPermission, type Role } from '@/modules/access';
 import { database } from '@/platform/database';
 import { attackActions } from '../support/attacks';
 import { addPerson, outcomeOf, refusalOf } from '../support/world';
@@ -16,7 +16,7 @@ attackActions(
   {
     listPermissions: { run: access.listPermissions, who: ['administrator'], good: () => ({}), changes: [] },
   },
-  ['permissionsOf', 'requirePermission', 'setPermission'],
+  ['permissionsOf', 'requireOneOf', 'requirePermission', 'setPermission'],
 );
 
 describe('role permissions', () => {
@@ -39,6 +39,12 @@ describe('role permissions', () => {
     const administrator = await addPerson('administrator');
     expect(() => requirePermission(administrator, 'access.manage')).not.toThrow();
     await database().execute(sql`DELETE FROM withheld_permissions`);
+  });
+
+  it('lets somebody in who has one of several permissions', async () => {
+    const guide = await addPerson('tour_guide');
+    expect(() => requireOneOf(guide, 'departures.manage', 'departures.guide')).not.toThrow();
+    expect(() => requireOneOf(guide, 'departures.manage', 'catalog.manage')).toThrow(/does not include/);
   });
 
   it('is changed only by the administrator', async () => {

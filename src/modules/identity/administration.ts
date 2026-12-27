@@ -3,6 +3,7 @@ import { requirePermission, roleNames, ROLES, STAFF_ROLES, type Actor, type Role
 import { record } from '@/modules/audit';
 import { change, database, isDuplicate, type Change } from '@/platform/database';
 import { readChoice, readEmail, readId, readPersonName } from '@/platform/input';
+import { containing, pageOf, type Pages } from '@/platform/lists';
 import { sendMail } from '@/platform/mail';
 import { Refusal } from '@/platform/refusal';
 import { closeLinks, savePasswordLink } from './links';
@@ -23,7 +24,6 @@ const shown = {
   createdAt: accounts.createdAt,
 };
 
-const PAGE_SIZE = 25;
 export const ACCOUNT_STATUSES = ['invited', 'active', 'inactive'] as const;
 
 // READING
@@ -32,7 +32,7 @@ export const ACCOUNT_STATUSES = ['invited', 'active', 'inactive'] as const;
 export async function listAccounts(
   actor: Actor,
   filter: { search?: string; role?: string; status?: string; page?: number },
-): Promise<{ accounts: AccountView[]; total: number; pages: number }> {
+): Promise<Pages & { accounts: AccountView[] }> {
   requirePermission(actor, 'accounts.manage');
   const conditions: (SQL | undefined)[] = [];
   if (filter.role) conditions.push(inArray(accounts.role, ROLES.filter((role) => role === filter.role)));
@@ -40,22 +40,20 @@ export async function listAccounts(
     conditions.push(inArray(accounts.status, ACCOUNT_STATUSES.filter((status) => status === filter.status)));
   }
   if (filter.search) {
-    const text = `%${filter.search.slice(0, 150).replace(/[\\%_]/g, '\\$&').replaceAll('\u0000', '')}%`;
+    const text = containing(filter.search);
     conditions.push(or(ilike(accounts.name, text), ilike(accounts.email, text)));
   }
   const where = and(...conditions);
   const [found] = await database().select({ total: count() }).from(accounts).where(where);
-  const total = found?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const page = Math.min(Math.max(1, Math.trunc(filter.page || 1)), pages);
+  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
   const rows = await database()
     .select(shown)
     .from(accounts)
     .where(where)
     .orderBy(asc(accounts.name), asc(accounts.id))
-    .limit(PAGE_SIZE)
-    .offset((page - 1) * PAGE_SIZE);
-  return { accounts: rows, total, pages };
+    .limit(limit)
+    .offset(offset);
+  return { accounts: rows, ...place };
 }
 
 export async function findAccount(actor: Actor, accountId: unknown): Promise<AccountView | null> {

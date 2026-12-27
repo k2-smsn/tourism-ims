@@ -1,13 +1,18 @@
 import { eq } from 'drizzle-orm';
 import type { Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
-import { change, database } from '@/platform/database';
+import { change, database, type Change } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import { countAttempt, forgetPasswordAttempts } from './attempts';
 import { closeLinks } from './links';
 import { hashPassword, passwordFits, readNewPassword, readPassword } from './passwords';
 import { closeSessions } from './sessions';
 import { accounts } from './tables';
+
+// Used by the module that owns the profile, when the name of a person is corrected there.
+export async function renameAccount(tx: Change, accountId: number, name: string): Promise<void> {
+  await tx.update(accounts).set({ name }).where(eq(accounts.id, accountId));
+}
 
 export async function readOwnAccount(actor: Actor): Promise<{ email: string; name: string }> {
   const [account] = await database().select().from(accounts).where(eq(accounts.id, actor.accountId));

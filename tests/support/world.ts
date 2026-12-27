@@ -95,7 +95,9 @@ export const PASSWORD = 'Harbour2026';
 const passwordHash = hashPassword(PASSWORD);
 let people = 0;
 
-export async function addPerson(role: Role, status: 'active' | 'invited' | 'inactive' = 'active'): Promise<Actor & { email: string }> {
+export type TestPerson = Actor & { email: string; customerId: number };
+
+export async function addPerson(role: Role, status: 'active' | 'invited' | 'inactive' = 'active'): Promise<TestPerson> {
   people += 1;
   const email = `${role}.${people}@islaya.example`;
   const name = `${role === 'customer' ? 'Casey' : 'Sam'} ${role.replace('_', ' ')}`;
@@ -103,10 +105,18 @@ export async function addPerson(role: Role, status: 'active' | 'invited' | 'inac
   const { id } = await one<{ id: string }>(
     sql`INSERT INTO accounts (email, name, role, status, password_hash) VALUES (${email}, ${name}, ${role}, ${status}, ${hash}) RETURNING id`,
   );
-  return { accountId: Number(id), name, role, address: '203.0.113.7', email, permissions: await permissionsOf(role) };
+  const accountId = Number(id);
+  // Only a customer has a number in the list of customers.
+  const customerId = role === 'customer' ? await addCustomerFor(accountId, name, email) : 0;
+  return { accountId, customerId, name, role, address: '203.0.113.7', email, permissions: await permissionsOf(role) };
 }
 
-export type People = Record<Role, Actor & { email: string }>;
+async function addCustomerFor(accountId: number, name: string, email: string): Promise<number> {
+  const { id } = await one<{ id: string }>(sql`INSERT INTO customers (account_id, name, email) VALUES (${accountId}, ${name}, ${email}) RETURNING id`);
+  return Number(id);
+}
+
+export type People = Record<Role, TestPerson>;
 
 export async function addEveryRole(): Promise<People> {
   const entries = [];

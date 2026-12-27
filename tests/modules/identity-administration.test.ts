@@ -6,13 +6,12 @@ import {
   changeRole, choosePassword, closeAccount, findActor, findLink, inviteFirstAdministrator, inviteStaff, listAccounts,
   reopenAccount, sendPasswordLink, signIn,
 } from '@/modules/identity';
-import { attackActions, fitsName } from '../support/attacks';
+import { attackActions, fitsName, madeUpId } from '../support/attacks';
 import { addPerson, clearMails, linkIn, mails, one, outcomeOf, PASSWORD, refusalOf } from '../support/world';
 
 let number = 0;
 const freshEmail = () => `new.${(number += 1)}@islaya.example`;
 const visitor = { address: '203.0.113.50' };
-const madeUp = (value: unknown) => value === '999999999';
 
 attackActions(
   'identity',
@@ -24,7 +23,7 @@ attackActions(
       who: ['administrator'],
       good: (actor) => ({ accountId: actor.accountId }),
       changes: [],
-      accepts: { accountId: madeUp },
+      accepts: { accountId: madeUpId },
     },
     inviteStaff: {
       run: inviteStaff,
@@ -61,7 +60,7 @@ attackActions(
   // These belong to visitors or to everybody, and have their own tests.
   [
     'changePassword', 'choosePassword', 'findActor', 'findLink', 'finishSignUp', 'inviteFirstAdministrator',
-    'readOwnAccount', 'requestPasswordLink', 'requestSignUp', 'signIn', 'signOut',
+    'readOwnAccount', 'renameAccount', 'requestPasswordLink', 'requestSignUp', 'signIn', 'signOut',
   ],
 );
 

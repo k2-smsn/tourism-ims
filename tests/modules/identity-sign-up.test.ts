@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { findTampering } from '@/modules/audit';
+import { permissionsOf } from '@/modules/access';
 import { findActor, findLink, finishSignUp, inviteStaff, requestSignUp } from '@/modules/identity';
 import { database } from '@/platform/database';
 import { fitsName, fitsPassword, WRONG_VALUES } from '../support/attacks';
@@ -32,10 +33,10 @@ describe('making an account', () => {
     const visitor = freshVisitor();
     const input = { link, name: 'Lia Navarro', password: PASSWORD, agreed: 'yes' };
     const { changed, result } = await outcomeOf(() => finishSignUp(visitor, input));
-    expect(changed).toEqual(['account_links', 'accounts', ...AUDIT, 'sessions']);
+    expect(changed).toEqual(['account_links', 'accounts', ...AUDIT, 'customers', 'sessions']);
     const actor = await findActor(result ?? '', visitor.address);
     expect(actor).toMatchObject({ role: 'customer', name: 'Lia Navarro' });
-    expect(actor?.permissions.size).toBe(0);
+    expect(actor?.permissions).toEqual(await permissionsOf('customer'));
     expect(await refusalOf(() => finishSignUp(visitor, input))).toMatch(/already used/);
   });
 

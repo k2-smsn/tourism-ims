@@ -33,6 +33,11 @@ export const fitsName = (value: unknown) => value === 'NaN';
 export const fitsPassword = (value: unknown) =>
   value === '<script>alert(1)</script>' || value === "' OR 1=1 --";
 
+// Free text may say almost anything, as long as it is not too long.
+export const fitsText = (longest: number) => (value: unknown) =>
+  typeof value === 'string' && value.trim() !== '' && value.length <= longest && value.isWellFormed() && !value.includes('\u0000');
+export const madeUpId = (value: unknown) => value === '999999999';
+
 const described = (value: unknown) =>
   typeof value === 'string' && value.length > 40 ? `${value.length} characters` : `${typeof value} ${String(JSON.stringify(value))}`;
 

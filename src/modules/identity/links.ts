@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { announce } from '@/modules/events';
 import { record } from '@/modules/audit';
 import { change, database, isDuplicate, type Change } from '@/platform/database';
 import { environment } from '@/platform/environment';
@@ -155,11 +156,9 @@ export async function finishSignUp(
         .values({ email, name, role: 'customer', status: 'active', passwordHash })
         .returning();
       if (!account) throw new Error('The account was not saved.');
-      record(
-        tx,
-        { accountId: account.id, name, role: 'customer', address: visitor.address },
-        { action: 'Sign up', subject: 'Accounts', subjectId: account.id, summary: `${name} made an account` },
-      );
+      const who = { accountId: account.id, name, role: 'customer', address: visitor.address };
+      record(tx, who, { action: 'Sign up', subject: 'Accounts', subjectId: account.id, summary: `${name} made an account` });
+      await announce(tx, who, 'customer signed up', { accountId: account.id, name, email });
       return openSession(tx, account, visitor.address);
     });
   } catch (error) {

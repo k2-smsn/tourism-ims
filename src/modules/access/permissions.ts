@@ -10,6 +10,11 @@ import { roleNames, ROLES, type Role } from './roles';
 export const PERMISSIONS = {
   'accounts.manage': { label: 'Manage accounts', roles: ['administrator'] },
   'access.manage': { label: 'Change role permissions', roles: ['administrator'] },
+  'settings.manage': { label: 'Change settings', roles: ['administrator'] },
+  'audit.view': { label: 'View the audit trail', roles: ['administrator', 'manager'] },
+  'customers.view': { label: 'View customers', roles: ['manager', 'travel_staff', 'accounting'] },
+  'customers.manage': { label: 'Add and edit customers', roles: ['travel_staff'] },
+  'profile.own': { label: 'Edit their own details', roles: ['customer'] },
 } as const satisfies Record<string, { label: string; roles: readonly Role[] }>;
 
 export type Permission = keyof typeof PERMISSIONS;

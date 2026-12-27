@@ -29,7 +29,11 @@ src/ui         design system. Knows no business rules.
 3. **Modules never import pages or Next.js**, so the same rule can serve a page, a scheduled job and a webhook.
 4. **The module checks who is asking.** Every function that shows or changes something for a signed-in person takes that
    person as its first argument. A page that forgets a check cannot open a door.
-5. **Outside services sit behind `src/platform`.** Changing the mail service changes one file.
+5. **Functions that modules keep for each other need the database as their first argument.** Pages have no way to get it, so
+   a page can only call functions that check the person.
+6. **A module announces what happened.** One table in `src/modules/events` says who reacts to it. The reactions run in the
+   same database transaction, so everything is saved or nothing is.
+7. **Outside services sit behind `src/platform`.** Changing the mail service changes one file.
 
 ## Design
 

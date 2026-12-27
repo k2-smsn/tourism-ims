@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { record, type Person } from '@/modules/audit';
 import { bookingsByIds } from '@/modules/bookings';
 import { standardTasks } from '@/modules/catalog';
@@ -29,12 +29,11 @@ export async function onBookingConfirmed(tx: Change, who: Person, { bookingId }:
 
 // Open tasks move by as many days as the trip.
 export async function onBookingMoved(tx: Change, _: Person, { bookingId, from, to }: { bookingId: number; from: Day; to: Day }): Promise<void> {
-  const [order] = await tx.select().from(orders).where(eq(orders.bookingId, bookingId)).for('update');
-  if (!order) return;
-  const open = await tx.select().from(tasks).where(and(eq(tasks.orderId, order.id), eq(tasks.status, 'to_do')));
-  for (const { id, dueOn } of open) {
-    await tx.update(tasks).set({ dueOn: notBeforeToday(addDays(dueOn, daysBetween(from, to))) }).where(eq(tasks.id, id));
-  }
+  const own = tx.select({ id: orders.id }).from(orders).where(eq(orders.bookingId, bookingId));
+  await tx
+    .update(tasks)
+    .set({ dueOn: sql`greatest(${tasks.dueOn} + ${daysBetween(from, to)}::int, ${today()}::date)` })
+    .where(and(inArray(tasks.orderId, own), eq(tasks.status, 'to_do')));
 }
 
 export async function onBookingCancelled(tx: Change, who: Person, { bookingId }: { bookingId: number }): Promise<void> {

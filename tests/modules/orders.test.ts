@@ -250,6 +250,7 @@ describe('a task', () => {
     const { taskIds } = await addOrder(person);
     const supplierId = await addSupplierFor(person);
     expect(await refusalOf(() => finishTask(person, { taskId: taskIds[1], supplierId, reference: 'X' }))).toMatch(/Only a reservation/);
+    expect(await refusalOf(() => finishTask(person, { taskId: taskIds[0], supplierId: '', reference: 'X' }))).toBe('Choose the supplier.');
     await finishTask(person, { taskId: taskIds[1], supplierId: '', reference: '' });
     await setSupplierOpen(person, { supplierId, open: 'no' });
     expect(await refusalOf(() => finishTask(person, { taskId: taskIds[0], supplierId, reference: 'X' }))).toMatch(/that is open/);

@@ -26,6 +26,7 @@ export const PERMISSIONS = {
   'bookings.manage': { label: 'Book, move and cancel trips for customers', roles: ['travel_staff'] },
   'quotations.view': { label: 'View quotations', roles: ['manager', 'travel_staff'] },
   'quotations.manage': { label: 'Price trips on request', roles: ['travel_staff'] },
+  'travelers.check': { label: 'Check travelers and their documents', roles: ['travel_staff'] },
   'orders.view': { label: 'View service orders', roles: ['manager', 'travel_staff'] },
   'orders.assign': { label: 'Assign service orders', roles: ['manager'] },
   'orders.work': { label: 'Work on the orders assigned to them', roles: ['travel_staff'] },

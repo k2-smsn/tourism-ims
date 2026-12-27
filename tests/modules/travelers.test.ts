@@ -1,0 +1,313 @@
+import { readdir } from 'node:fs/promises';
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { bookTrip, cancelBooking } from '@/modules/bookings';
+import { assignOrder } from '@/modules/orders';
+import * as travelers from '@/modules/travelers';
+import {
+  addTraveler, checkDocument, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
+} from '@/modules/travelers';
+import { database } from '@/platform/database';
+import { attackActions, fitsName, fitsText } from '../support/attacks';
+import { addBooking, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO } from '../support/shop';
+import { addPerson, daysLater, one, outcomeOf, refusalOf, whileChanging, type TestPerson } from '../support/world';
+
+let desk: Promise<TestPerson> | undefined;
+const staff = () => (desk ??= addPerson('travel_staff'));
+const details = {
+  name: 'Lia Santos', birthdate: '1990-04-12', passportNumber: 'p1234567a', passportExpiresOn: comingDay(900), needs: 'No fish', emergencyContact: 'Ana Santos, 0900 555 0190',
+};
+const noPassport = { ...details, passportNumber: '', passportExpiresOn: '' };
+
+// A trip that this person may enter travelers for. It needs a passport.
+async function tripOf(actor: TestPerson): Promise<number> {
+  if (actor.role === 'travel_staff') return (await addWalkIn(actor, ['passport', 'visa'])).bookingId;
+  const serviceId = await addTrip('any_date', { documents: ['passport', 'visa'] });
+  return bookTrip(actor, { serviceId, departureId: '', startsOn: comingDay(60), people: '2', note: '' });
+}
+async function listed(actor: TestPerson, bookingId?: number): Promise<{ bookingId: number; travelerId: number }> {
+  const id = bookingId ?? (await tripOf(actor));
+  await addTraveler(actor, { ...details, bookingId: id });
+  return { bookingId: id, travelerId: Number((await one<{ id: string }>(sql`SELECT max(id) AS id FROM travelers WHERE booking_id = ${id}`)).id) };
+}
+async function sent(actor: TestPerson): Promise<{ bookingId: number; travelerId: number; documentId: number }> {
+  const found = await listed(actor);
+  await sendDocument(actor, { travelerId: found.travelerId, kind: 'passport', file: PHOTO });
+  return { ...found, documentId: await documentOf(found.travelerId) };
+}
+const documentOf = async (travelerId: number) => Number((await one<{ id: string }>(sql`SELECT max(id) AS id FROM traveler_documents WHERE traveler_id = ${travelerId}`)).id);
+const files = async () => (await readdir(process.env.FILE_FOLDER ?? '')).length;
+const both = ['customer', 'travel_staff'] as const;
+const accepts = {
+  name: fitsName,
+  passportNumber: (value: unknown) => value === '999999999',
+  needs: fitsText(500),
+  emergencyContact: fitsText(150),
+};
+
+attackActions(
+  'travelers',
+  travelers,
+  {
+    listTravelers: {
+      run: (actor, input: { bookingId: unknown }) => listTravelers(actor, input.bookingId),
+      who: both,
+      good: async (actor) => ({ bookingId: (await listed(actor as TestPerson)).bookingId }),
+      changes: [],
+    },
+    openDocument: {
+      run: (actor, input: { documentId: unknown }) => openDocument(actor, input.documentId),
+      who: both,
+      good: async (actor) => ({ documentId: (await sent(actor as TestPerson)).documentId }),
+      changes: ['audit_entries', 'audit_tip'],
+      quiet: true,
+    },
+    listGroup: {
+      run: (actor, input: { departureId: unknown }) => listGroup(actor, input.departureId),
+      who: ['tour_guide'],
+      good: async (actor) => ({ departureId: await addTour({ guide: actor as TestPerson }) }),
+      changes: [],
+    },
+    addTraveler: {
+      run: addTraveler,
+      who: both,
+      good: async (actor) => ({ ...details, bookingId: await tripOf(actor as TestPerson) }),
+      changes: ['travelers'],
+      optional: ['needs'],
+      accepts,
+    },
+    editTraveler: {
+      run: editTraveler,
+      who: both,
+      good: async (actor) => ({ ...details, name: 'Lea Santos', travelerId: (await listed(actor as TestPerson)).travelerId }),
+      changes: ['travelers'],
+      optional: ['needs'],
+      accepts,
+    },
+    removeTraveler: {
+      run: removeTraveler,
+      who: both,
+      good: async (actor) => ({ travelerId: (await sent(actor as TestPerson)).travelerId }),
+      changes: ['traveler_documents', 'travelers'],
+    },
+    sendDocument: {
+      run: sendDocument,
+      who: both,
+      good: async (actor) => ({ travelerId: (await listed(actor as TestPerson)).travelerId, kind: 'passport', file: PHOTO }),
+      changes: ['traveler_documents'],
+    },
+    checkDocument: {
+      run: checkDocument,
+      who: ['travel_staff'],
+      good: async () => ({ documentId: (await sent(await addPerson('customer'))).documentId, decision: 'rejected', reason: 'Too dark' }),
+      changes: ['traveler_documents'],
+      accepts: { reason: fitsText(300) },
+    },
+  },
+  ['travelersOfBookings'],
+);
+
+describe('travelers', () => {
+  it('are as many as the booking has people, also when they are sent at once', async () => {
+    const customer = await addPerson('customer');
+    const bookingId = await tripOf(customer);
+    const all = await Promise.allSettled([1, 2, 3, 4].map(() => addTraveler(customer, { ...details, bookingId })));
+    expect(all.filter(({ status }) => status === 'fulfilled')).toHaveLength(2);
+    expect(await refusalOf(() => addTraveler(customer, { ...details, bookingId }))).toMatch(/listed already/);
+  });
+
+  it('give a passport only when the trip needs one', async () => {
+    const trip = await addBooking();
+    expect(await refusalOf(() => addTraveler(trip.customer, { ...details, bookingId: trip.bookingId }))).toMatch(/does not need a passport/);
+    expect(await refusalOf(() => addTraveler(trip.customer, { ...noPassport, passportExpiresOn: comingDay(5), bookingId: trip.bookingId }))).toMatch(/does not need/);
+    await addTraveler(trip.customer, { ...noPassport, bookingId: trip.bookingId });
+    const customer = await addPerson('customer');
+    const bookingId = await tripOf(customer);
+    expect(await refusalOf(() => addTraveler(customer, { ...noPassport, bookingId }))).toMatch(/Enter the passport number/);
+    expect(await refusalOf(() => addTraveler(customer, { ...details, passportExpiresOn: '', bookingId }))).toMatch(/last day of the passport/);
+    for (const wrong of [{ passportExpiresOn: comingDay(-1) }, { birthdate: comingDay(1) }, { birthdate: '1850-01-01' }, { passportNumber: 'AB-123456' }]) {
+      await refusalOf(() => addTraveler(customer, { ...details, ...wrong, bookingId }));
+    }
+  });
+
+  it('belong to the trip of one customer', async () => {
+    const { bookingId, travelerId, documentId } = await sent(await addPerson('customer'));
+    const stranger = await addPerson('customer');
+    for (const work of [
+      () => listTravelers(stranger, bookingId),
+      () => addTraveler(stranger, { ...details, bookingId }),
+      () => editTraveler(stranger, { ...details, travelerId }),
+      () => removeTraveler(stranger, { travelerId }),
+      () => sendDocument(stranger, { travelerId, kind: 'visa', file: PHOTO }),
+      () => openDocument(stranger, documentId),
+    ]) {
+      const { refusal, changed } = await outcomeOf<unknown>(work);
+      expect(refusal).toMatch(/does not exist/);
+      expect(changed).toEqual([]);
+    }
+  });
+
+  it('of a trip that does not exist are refused for staff too', async () => {
+    expect(await refusalOf(async () => listTravelers(await staff(), 999_999))).toMatch(/does not exist/);
+  });
+
+  it('are entered by staff only for somebody without an account', async () => {
+    const { bookingId, travelerId } = await listed(await addPerson('customer'));
+    expect(await listTravelers(await staff(), bookingId)).toHaveLength(1);
+    for (const work of [
+      async () => addTraveler(await staff(), { ...details, bookingId }),
+      async () => editTraveler(await staff(), { ...details, travelerId }),
+      async () => removeTraveler(await staff(), { travelerId }),
+      async () => sendDocument(await staff(), { travelerId, kind: 'passport', file: PHOTO }),
+    ]) {
+      expect(await refusalOf(work)).toMatch(/has an account/);
+    }
+  });
+
+  it('stay as they are when the trip has started or was cancelled', async () => {
+    const customer = await addPerson('customer');
+    const { bookingId, travelerId } = await listed(customer);
+    await daysLater(60, async () => {
+      expect(await refusalOf(() => editTraveler(customer, { ...details, name: 'Lea', travelerId }))).toMatch(/already started/);
+    });
+    await cancelBooking(await staff(), { bookingId, by: 'customer', reason: 'Plans' });
+    expect(await refusalOf(() => removeTraveler(customer, { travelerId }))).toMatch(/is cancelled/);
+  });
+
+  it('leave no personal detail in the audit trail', async () => {
+    const customer = await addPerson('customer');
+    const { travelerId } = await listed(customer);
+    const { changed } = await outcomeOf(() => editTraveler(customer, { ...details, travelerId }));
+    expect(changed).toEqual([]);
+    await editTraveler(customer, { ...details, travelerId, passportNumber: 'Z9999999', needs: 'Wheelchair', emergencyContact: 'Rosa' });
+    const { text } = await one<{ text: string }>(sql`SELECT string_agg(e::text, ' ') AS text FROM audit_entries e WHERE account_id = ${customer.accountId}`);
+    expect(text).toContain('passportNumber, needs, emergencyContact');
+    for (const secret of ['Z9999999', 'P1234567A', 'Wheelchair', 'No fish', 'Rosa', 'Ana', '1990-04-12']) expect(text).not.toContain(secret);
+  });
+});
+
+describe('a document', () => {
+  it('is checked by the person who works on the trip, or by anybody while nobody does', async () => {
+    const trip = await addBooking({ departureId: await addTour({ serviceId: await addTrip('scheduled', { documents: ['id'] }) }) });
+    await addTraveler(trip.customer, { ...noPassport, bookingId: trip.bookingId });
+    const [traveler] = await listTravelers(trip.customer, trip.bookingId);
+    await sendDocument(trip.customer, { travelerId: traveler?.id, kind: 'id', file: PHOTO });
+    const documentId = await documentOf(traveler?.id ?? 0);
+    const [worker, other] = [await addPerson('travel_staff'), await staff()];
+    await openDocument(other, documentId);
+    await pay(trip, '20,000');
+    await openDocument(other, documentId);
+    const { id: orderId } = await one<{ id: string }>(sql`SELECT id FROM service_orders WHERE booking_id = ${trip.bookingId}`);
+    await assignOrder(await manager(), { orderId, accountId: worker.accountId });
+    for (const work of [
+      () => openDocument(other, documentId),
+      () => listTravelers(other, trip.bookingId),
+      () => checkDocument(other, { documentId, decision: 'verified', reason: '' }),
+    ]) {
+      const { refusal, changed } = await outcomeOf<unknown>(work);
+      expect(refusal).toMatch(/works on this trip/);
+      expect(changed).toEqual([]);
+    }
+    await checkDocument(worker, { documentId, decision: 'verified', reason: 'ignored' });
+    expect((await listTravelers(trip.customer, trip.bookingId))[0]?.documents[0]).toMatchObject({ status: 'verified', reason: null });
+  });
+
+  it('is checked once, and a rejection needs a reason', async () => {
+    const { documentId } = await sent(await addPerson('customer'));
+    const person = await staff();
+    expect(await refusalOf(() => checkDocument(person, { documentId, decision: 'rejected', reason: '' }))).toMatch(/what is wrong/);
+    const answers = (['verified', 'rejected'] as const).map((decision) => checkDocument(person, { documentId, decision, reason: 'Dark' }));
+    expect((await Promise.allSettled(answers)).filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    expect(await refusalOf(() => checkDocument(person, { documentId, decision: 'verified', reason: '' }))).toMatch(/already checked/);
+  });
+
+  it('is never checked by the customer who sent it', async () => {
+    const customer = await addPerson('customer');
+    const { documentId } = await sent(customer);
+    const { refusal, changed } = await outcomeOf(() => checkDocument(customer, { documentId, decision: 'verified', reason: '' }));
+    expect(refusal).toMatch(/does not include/);
+    expect(changed).toEqual([]);
+  });
+
+  it('is replaced until it is verified, and the old file is gone', async () => {
+    const customer = await addPerson('customer');
+    const { travelerId, documentId } = await sent(customer);
+    const before = await files();
+    await sendDocument(customer, { travelerId, kind: 'passport', file: PHOTO });
+    expect(await files()).toBe(before);
+    expect(await refusalOf(async () => checkDocument(await staff(), { documentId, decision: 'verified', reason: '' }))).toMatch(/replaced/);
+    await checkDocument(await staff(), { documentId: await documentOf(travelerId), decision: 'rejected', reason: 'Dark' });
+    await sendDocument(customer, { travelerId, kind: 'passport', file: PHOTO });
+    await checkDocument(await staff(), { documentId: await documentOf(travelerId), decision: 'verified', reason: '' });
+    expect(await refusalOf(() => sendDocument(customer, { travelerId, kind: 'passport', file: PHOTO }))).toMatch(/already verified/);
+    expect(await files()).toBe(before);
+    await removeTraveler(customer, { travelerId });
+    expect(await files()).toBe(before - 1);
+  });
+
+  it('is one that the trip needs', async () => {
+    const customer = await addPerson('customer');
+    const { travelerId } = await listed(customer);
+    expect(await refusalOf(() => sendDocument(customer, { travelerId, kind: 'id', file: PHOTO }))).toMatch(/does not need this document/);
+  });
+
+  it('is checked again when the person changes, but not for a new contact', async () => {
+    const customer = await addPerson('customer');
+    const { bookingId, travelerId, documentId } = await sent(customer);
+    const status = async () => (await listTravelers(customer, bookingId))[0]?.documents[0]?.status;
+    // Somebody looks at the old name while the customer corrects it.
+    await editTraveler(customer, { ...details, travelerId, name: 'Lia Marie Santos' });
+    expect(await refusalOf(async () => checkDocument(await staff(), { documentId, decision: 'verified', reason: '' }))).toMatch(/replaced/);
+    await checkDocument(await staff(), { documentId: await documentOf(travelerId), decision: 'verified', reason: '' });
+    await editTraveler(customer, { ...details, travelerId, name: 'Lia Marie Santos', emergencyContact: 'Rosa', needs: '' });
+    expect(await status()).toBe('verified');
+    for (const change of [{ name: 'Lea Santos' }, { birthdate: '1991-04-12' }, { passportNumber: 'Z9999999' }, { passportExpiresOn: comingDay(800) }]) {
+      await editTraveler(customer, { ...details, travelerId, ...change });
+      expect(await status(), Object.keys(change)[0]).toBe('pending');
+      await checkDocument(await staff(), { documentId: await documentOf(travelerId), decision: 'verified', reason: '' });
+    }
+  });
+
+  it('is decided with what is true after a change that is going on', async () => {
+    const customer = await addPerson('customer');
+    const { bookingId, travelerId, documentId } = await sent(customer);
+    const refusal = await whileChanging(sql`UPDATE traveler_documents SET status = 'verified' WHERE id = ${documentId}`, () =>
+      sendDocument(customer, { travelerId, kind: 'passport', file: PHOTO }),
+    );
+    expect(refusal).toMatch(/already verified/);
+    const cancelled = await whileChanging(sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'x' WHERE id = ${bookingId}`, () =>
+      addTraveler(customer, { ...details, bookingId }),
+    );
+    expect(cancelled).toMatch(/is cancelled/);
+
+    const other = await listed(customer);
+    const removing = sql`WITH held AS (UPDATE bookings SET note = note WHERE id = ${other.bookingId}) DELETE FROM travelers WHERE id = ${other.travelerId}`;
+    expect(await whileChanging(removing, () => editTraveler(customer, { ...details, travelerId: other.travelerId, name: 'Lea' }))).toMatch(/does not exist/);
+  });
+
+  it('never tells where the file is', async () => {
+    const customer = await addPerson('customer');
+    const { bookingId } = await sent(customer);
+    expect(JSON.stringify(await listTravelers(customer, bookingId))).not.toMatch(/fileKey|\.png/);
+  });
+});
+
+describe('a group', () => {
+  it('shows a guide the own people, with needs and contacts and nothing more', async () => {
+    const guide = await addPerson('tour_guide');
+    const departureId = await addTour({ guide });
+    const [paid, unpaid] = [await addBooking({ departureId }), await addBooking({ departureId })];
+    for (const trip of [paid, unpaid]) await addTraveler(trip.customer, { ...noPassport, bookingId: trip.bookingId });
+    await pay(paid, '20,000');
+    const group = await listGroup(guide, departureId);
+    expect(group).toEqual([{ id: group[0]?.id, name: 'Lia Santos', needs: 'No fish', emergencyContact: details.emergencyContact, customer: 'Casey customer' }]);
+    const other = await addPerson('tour_guide');
+    expect(await refusalOf(() => listGroup(other, departureId))).toMatch(/not one of your departures/);
+  });
+
+  it('can be asked for many trips, or none', async () => {
+    const { bookingId } = await listed(await addPerson('customer'));
+    expect((await travelersOfBookings(database(), [bookingId])).get(bookingId)).toHaveLength(1);
+    expect((await travelersOfBookings(database(), [])).size).toBe(0);
+  });
+});

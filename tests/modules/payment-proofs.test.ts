@@ -1,29 +1,19 @@
 import { readdir } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { bookForCustomer } from '@/modules/bookings';
 import { balanceOf } from '@/modules/billing';
-import { addCustomer } from '@/modules/customers';
 import * as proofs from '@/modules/payment-proofs';
 import { checkProof, listProofs, openProof, proofsOfInvoice, sendProof } from '@/modules/payment-proofs';
 import { database } from '@/platform/database';
 import { LARGEST_FILE, openFile } from '@/platform/files';
 import { attackActions, fitsText } from '../support/attacks';
-import { accountant, addBooking, addTrip, comingDay, PHOTO, sendPayment, statusOf, type TestTrip } from '../support/shop';
+import { accountant, addBooking, addWalkIn, PHOTO, sendPayment, statusOf, type TestTrip } from '../support/shop';
 import { addPerson, one, outcomeOf, refusalOf, whileChanging, type TestPerson } from '../support/world';
 
 let number = 0;
 const details = () => ({ amount: '6,000', reference: `Transfer ${(number += 1)}`, file: PHOTO });
 
-// A trip of somebody who has no account, booked by travel staff.
-async function walkIn(staff: TestPerson): Promise<{ bookingId: number; invoiceId: number }> {
-  const customerId = await addCustomer(staff, { name: 'Benito Luna', email: '', phone: '0900 123 4567', address: '', note: '' });
-  const input = { serviceId: await addTrip('any_date'), departureId: '', startsOn: comingDay(60), people: '2', note: '' };
-  const bookingId = await bookForCustomer(staff, { ...input, customerId });
-  const { invoice_id } = await one<{ invoice_id: string }>(sql`SELECT invoice_id FROM bookings WHERE id = ${bookingId}`);
-  return { bookingId, invoiceId: Number(invoice_id) };
-}
-const tripOf = async (actor: TestPerson) => (actor.role === 'customer' ? addBooking({ customer: actor }) : walkIn(actor));
+const tripOf = async (actor: TestPerson) => (actor.role === 'customer' ? addBooking({ customer: actor }) : addWalkIn(actor));
 const sent = async (): Promise<TestTrip & { proofId: number }> => {
   const trip = await addBooking();
   return { ...trip, proofId: await sendPayment(trip, '6,000') };

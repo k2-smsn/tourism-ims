@@ -80,7 +80,10 @@ else is **Needs work**.
   task is open. For a scheduled tour, the guide finishes the departure first. A completed order completes the booking.
 - A reservation is done with the name of a supplier and their reference. A skipped task needs a reason.
 - Changing the name, birthdate or passport of a traveler sends verified documents back for a check.
-- An ID or passport opens only for the customer and travel staff. A payment proof opens only for the customer,
+- Customers enter travelers and send documents themselves, until the trip starts. Staff do it only for a customer without
+  an account. A new file replaces one that is waiting or was rejected, and the old one is deleted.
+- An ID or passport opens only for the customer and the travel staff who work on the trip. A guide sees the names, special
+  needs and emergency contacts of the own group. A payment proof opens only for the customer,
   accounting and the manager.
 - A guide cannot have two departures on the same dates. Only the guide informs the group and finishes the departure. The
   manager does it for a departure without a guide.

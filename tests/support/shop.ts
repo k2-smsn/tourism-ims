@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { bookTrip, confirmBooking } from '@/modules/bookings';
+import { bookForCustomer, bookTrip, confirmBooking } from '@/modules/bookings';
 import { addService, addServiceTask, publishService, type ServiceKind } from '@/modules/catalog';
+import { addCustomer } from '@/modules/customers';
 import { addDeparture, assignGuide } from '@/modules/departures';
 import { assignOrder } from '@/modules/orders';
 import { checkProof, sendProof } from '@/modules/payment-proofs';
@@ -61,6 +62,15 @@ export async function addBooking(options: { customer?: TestPerson; departureId?:
   const bookingId = await bookTrip(customer, { serviceId, departureId, startsOn: '', people: options.people ?? 2, note: '' });
   const { invoice_id: invoiceId } = await one<{ invoice_id: string }>(sql`SELECT invoice_id FROM bookings WHERE id = ${bookingId}`);
   return { customer, bookingId, invoiceId: Number(invoiceId), departureId };
+}
+
+// A trip of somebody who has no account, booked by travel staff.
+export async function addWalkIn(staff: TestPerson, documents: string[] = []): Promise<{ bookingId: number; invoiceId: number }> {
+  const customerId = await addCustomer(staff, { name: 'Benito Luna', email: '', phone: '0900 555 0142', address: '', note: '' });
+  const serviceId = await addTrip('any_date', { documents });
+  const bookingId = await bookForCustomer(staff, { customerId, serviceId, departureId: '', startsOn: comingDay(60), people: '2', note: '' });
+  const { invoice_id } = await one<{ invoice_id: string }>(sql`SELECT invoice_id FROM bookings WHERE id = ${bookingId}`);
+  return { bookingId, invoiceId: Number(invoice_id) };
 }
 
 let payment = 0;

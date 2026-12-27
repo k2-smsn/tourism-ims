@@ -48,9 +48,13 @@ export async function withStoredFile<Result>(upload: Upload, work: (key: string)
   try {
     return await work(key);
   } catch (error) {
-    await rm(placeOf(key), { force: true });
+    await removeFile(key);
     throw error;
   }
+}
+
+export async function removeFile(key: string): Promise<void> {
+  await rm(placeOf(key), { force: true });
 }
 
 export async function openFile(key: string): Promise<StoredFile> {

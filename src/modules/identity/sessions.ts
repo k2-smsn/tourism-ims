@@ -9,7 +9,7 @@ import { hashOf, newCode } from './codes';
 import { passwordFits, readPassword } from './passwords';
 import { accounts, sessions } from './tables';
 
-const IDLE_MINUTES = 60;
+export const IDLE_MINUTES = 60;
 
 // Somebody who is not signed in. Only their internet address is known.
 export interface Visitor {

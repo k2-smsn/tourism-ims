@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { findActor, signIn, signOut } from '@/modules/identity';
+import { findActor, findLink, forgetOldVisits, requestSignUp, signIn, signOut } from '@/modules/identity';
 import { database } from '@/platform/database';
 import { WRONG_VALUES } from '../support/attacks';
-import { addPerson, outcomeOf, PASSWORD, refusalOf, rows, whileChanging } from '../support/world';
+import { addPerson, clearMails, linkIn, mails, outcomeOf, PASSWORD, refusalOf, rows, whileChanging } from '../support/world';
 
 let number = 0;
 const freshVisitor = () => ({ address: `192.0.2.${(number += 1)}` });
@@ -122,5 +122,32 @@ describe('an open session', () => {
     expect((await outcomeOf(() => signOut(person, code))).changed).toEqual([...AUDIT, 'sessions']);
     expect(await findActor(code, 'x')).toBeNull();
     expect((await outcomeOf(() => signOut(person, code))).changed).toEqual([]);
+  });
+});
+
+describe('cleaning up', () => {
+  it('forgets old sessions, links and attempts, and keeps what still works', async () => {
+    const person = await addPerson('customer');
+    const enter = () => signIn(freshVisitor(), { email: person.email, password: PASSWORD });
+    const ask = async (email: string) => {
+      await clearMails();
+      await requestSignUp(freshVisitor(), { email });
+      return linkIn((await mails())[0]);
+    };
+    const [old, open] = [await enter(), await enter()];
+    const [stale, fresh] = [await ask('gone@islaya.example'), await ask('new@islaya.example')];
+    await forgetOldVisits();
+    await database().execute(sql`UPDATE sessions SET last_seen_at = now() - interval '61 minutes' WHERE created_at = (SELECT min(created_at) FROM sessions WHERE account_id = ${person.accountId})`);
+    await database().execute(sql`UPDATE account_links SET expires_at = now() - interval '25 hours' WHERE email = 'gone@islaya.example'`);
+    await database().execute(sql`UPDATE attempts SET created_at = now() - interval '25 hours' WHERE id = (SELECT min(id) FROM attempts)`);
+    const { changed, result } = await outcomeOf(forgetOldVisits);
+    expect(changed).toEqual(['account_links', 'attempts', 'sessions']);
+    expect(result).toBe(3);
+    expect(await findActor(old, 'x')).toBeNull();
+    expect((await findActor(open, 'x'))?.accountId).toBe(person.accountId);
+    expect(await findLink('sign_up', stale)).toBeNull();
+    expect(await findLink('sign_up', fresh)).toBe('new@islaya.example');
+    expect(await rows(sql`SELECT 1 FROM account_links WHERE email = 'gone@islaya.example'`)).toEqual([]);
+    expect(await forgetOldVisits()).toBe(0);
   });
 });

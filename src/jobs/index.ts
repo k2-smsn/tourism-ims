@@ -1,4 +1,5 @@
 import { releaseUnpaidBookings } from '@/modules/bookings';
+import { forgetOldVisits } from '@/modules/identity';
 import { remindCustomers, sendWaitingMails } from '@/modules/notifications';
 
 // WHAT RUNS BY THE CLOCK
@@ -8,6 +9,7 @@ const jobs = {
   'release unpaid bookings': releaseUnpaidBookings,
   'remind customers': remindCustomers,
   'send waiting mails': sendWaitingMails,
+  'forget old visits': forgetOldVisits,
 };
 
 export type JobReport = Record<string, number | 'failed'>;

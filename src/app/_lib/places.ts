@@ -6,14 +6,23 @@ export interface Place {
   needs: Permission;
 }
 
-// The menu of the staff side, in groups. A place is shown only to people who can open it.
-export const staffPlaces: { title: string; places: Place[] }[] = [
+// The menu of everybody who is signed in, in groups. A place is shown only to people who can open it.
+export const allPlaces: { title: string; places: Place[] }[] = [
   {
     title: 'Trips',
     places: [
+      { href: '/my-trips', label: 'My trips', needs: 'trips.own' },
+      { href: '/staff/bookings', label: 'Bookings', needs: 'bookings.view' },
       { href: '/staff/guide', label: 'My departures', needs: 'departures.guide' },
       { href: '/staff/departures', label: 'Departures', needs: 'departures.view' },
       { href: '/staff/services', label: 'Services', needs: 'catalog.view' },
+    ],
+  },
+  {
+    title: 'Money',
+    places: [
+      { href: '/staff/payments', label: 'Payments', needs: 'payments.view' },
+      { href: '/staff/invoices', label: 'Invoices', needs: 'invoices.view' },
     ],
   },
   {
@@ -36,7 +45,7 @@ export const staffPlaces: { title: string; places: Place[] }[] = [
 ];
 
 export function placesFor(actor: Actor) {
-  return staffPlaces
+  return allPlaces
     .map(({ title, places }) => ({ title, places: places.filter(({ needs }) => actor.permissions.has(needs)) }))
     .filter(({ places }) => places.length > 0);
 }

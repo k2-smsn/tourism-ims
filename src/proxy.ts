@@ -22,5 +22,5 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-// The front page is static and has its own policy in `next.config.ts`.
-export const config = { matcher: ['/((?!_next/|icon.svg|$).*)'] };
+// The front page is static and has its own policy in `next.config.ts`. Private files bring a stricter one.
+export const config = { matcher: ['/((?!_next/|files/|icon.svg|$).*)'] };

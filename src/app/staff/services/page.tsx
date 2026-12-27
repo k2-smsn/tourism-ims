@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { findService, listServices, type Service, type ServiceTask } from '@/modules/catalog';
 import { showMoney } from '@/platform/money';
+import { plural } from '@/platform/words';
 import { CheckGroup } from '@/ui/checks';
 import { Field, SelectField, TextArea } from '@/ui/field';
 import { Empty, Facts, Line, LineLink, Lines, Panel, PanelBody } from '@/ui/panel';
@@ -9,7 +10,6 @@ import { Status } from '@/ui/status';
 import { documentNames, kindNames, optionsOf, sceneNames, taskNames } from '../../_lib/labels';
 import { idOf, withQuery } from '../../_lib/query';
 import { requirePageFor } from '../../_lib/session';
-import { plural } from '../../_lib/words';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
 import { SplitView } from '../../_parts/split-view';
 import { addServiceAction, addServiceTaskAction, editServiceAction, publishServiceAction, removeServiceTaskAction } from './actions';

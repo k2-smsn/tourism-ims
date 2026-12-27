@@ -5,13 +5,17 @@ import { expect, signInAs, test } from './world';
 // Who opens each page. Everybody else gets the page of a missing address.
 const pages: Record<string, Role[]> = {
   '/account': [...ROLES],
+  '/my-trips': ['customer'],
   '/staff/accounts': ['administrator'],
   '/staff/audit': ['administrator', 'manager'],
+  '/staff/bookings': ['manager', 'travel_staff'],
   '/staff/customers': ['manager', 'travel_staff', 'accounting'],
   '/staff/departures': ['manager', 'travel_staff'],
   '/staff/employees': ['manager'],
   '/staff/guide': ['tour_guide'],
+  '/staff/invoices': ['manager', 'travel_staff', 'accounting'],
   '/staff/leave': ['travel_staff', 'accounting', 'tour_guide'],
+  '/staff/payments': ['manager', 'accounting'],
   '/staff/permissions': ['administrator'],
   '/staff/services': ['manager', 'travel_staff'],
   '/staff/settings': ['administrator'],
@@ -48,11 +52,11 @@ for (const role of ROLES) {
       expect(answer?.status(), path).toBe(roles.includes(role) ? 200 : 404);
       if (!roles.includes(role)) await expect(page.getByRole('heading', { name: 'There is nothing here' })).toBeVisible();
     }
-    // The menu shows exactly the staff pages that open.
+    // The menu shows exactly the pages that open.
     await page.goto('/account');
     const links = await page.locator('aside nav a').evaluateAll((all) => all.map((link) => link.getAttribute('href') ?? ''));
-    const staffPages = Object.keys(pages).filter((path) => path.startsWith('/staff') && pages[path]?.includes(role));
-    expect(links.filter((href) => staffPages.includes(href)).sort()).toEqual(expect.arrayContaining(staffPages));
-    expect(links.every((href) => ['/account', '/'].includes(href) || staffPages.includes(href))).toBe(true);
+    const own = Object.keys(pages).filter((path) => path !== '/account' && pages[path]?.includes(role));
+    // The first link is the name of the agency, which goes to the start page of the role.
+    expect(links.slice(1).sort()).toEqual(['/account', ...own].sort());
   });
 }

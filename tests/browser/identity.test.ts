@@ -16,6 +16,7 @@ test('a visitor creates an account and signs in again @phone', async ({ page }) 
   await page.goto('/');
   await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('main').getByRole('link', { name: 'Create an account' }).click();
+  await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send me the link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
@@ -30,14 +31,14 @@ test('a visitor creates an account and signs in again @phone', async ({ page }) 
   await expect(page.getByLabel('Your name')).toHaveValue('Lia Santos');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Create my account' }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/my-trips$/);
 
   const menu = page.getByText('Menu', { exact: true });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('button', { name: 'Sign out' }).locator('visible=true').click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await signIn(page, email);
-  await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My trips' })).toBeVisible();
 });
 
 test('a wrong password keeps the email and never sends the password back', async ({ page }) => {

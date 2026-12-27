@@ -1,9 +1,9 @@
 import type { DepartureView, GroupMessage } from '@/modules/departures';
 import { today } from '@/platform/clock';
+import { showMoment } from '@/platform/words';
 import { TextArea } from '@/ui/field';
 import { Empty, Lines, Panel } from '@/ui/panel';
 import { Sheet } from '@/ui/sheet';
-import { showMoment } from '../_lib/words';
 import { completeDepartureAction, informGroupAction } from '../staff/departures/actions';
 
 // The two steps of whoever leads a departure: writing to the group, and finishing the tour on its last day.

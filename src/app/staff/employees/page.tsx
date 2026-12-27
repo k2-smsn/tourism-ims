@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { roleNames } from '@/modules/access';
 import { listEmployees, listLeaveRequests } from '@/modules/employees';
+import { plural, showDates } from '@/platform/words';
 import { Field, SelectField } from '@/ui/field';
 import { Empty, Line, Lines, Panel } from '@/ui/panel';
 import { Sheet } from '@/ui/sheet';
 import { Status } from '@/ui/status';
 import { requirePageFor } from '../../_lib/session';
-import { plural, showDates } from '../../_lib/words';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
 import { answerLeaveAction } from '../leave/actions';
 

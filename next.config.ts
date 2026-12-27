@@ -24,9 +24,11 @@ const frontPagePolicy = [
 
 const config: NextConfig = {
   output: 'standalone',
+  outputFileTracingExcludes: { '/*': ['.git/**', '.local/**', 'infra/**', 'tests/**', 'src/**'] },
   poweredByHeader: false,
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // A photo of a payment or a document can have 4 MB, and the form around it needs a little more.
+  experimental: { agentUpgrade: false, serverActions: { bodySizeLimit: '4.5mb' } },
   headers: async () => [
     { source: '/:path*', headers: everyPage },
     { source: '/', headers: [{ key: 'Content-Security-Policy', value: frontPagePolicy }] },

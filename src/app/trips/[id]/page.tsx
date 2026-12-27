@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation';
 import { findPublishedService } from '@/modules/catalog';
 import { bookableDepartures } from '@/modules/departures';
 import { showMoney } from '@/platform/money';
+import { plural, showDates } from '@/platform/words';
+import { ButtonLink } from '@/ui/button';
 import { Empty, Facts, Line, Lines, Panel } from '@/ui/panel';
 import { Scene } from '@/ui/scene';
 import { documentNames, kindNames } from '../../_lib/labels';
-import { plural, showDates } from '../../_lib/words';
 import { PublicFrame } from '../../_parts/public-frame';
 
 async function find(id: string) {
@@ -32,6 +33,11 @@ export default async function TripPage({ params }: PageProps<'/trips/[id]'>) {
             <p className="mt-6 max-w-2xl whitespace-pre-line text-lg">{service.description}</p>
           </div>
           <div className="grid gap-8">
+            {service.price !== null && (service.kind !== 'scheduled' || departures.some((departure) => departure.seatsTaken < departure.seats)) && (
+              <ButtonLink href={`/trips/${service.id}/book`} prefetch={false}>
+                Book this trip
+              </ButtonLink>
+            )}
             <Panel>
               <Facts
                 facts={[

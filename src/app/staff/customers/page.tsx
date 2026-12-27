@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { findCustomer, listCustomers, type Customer } from '@/modules/customers';
+import { plural, showDay } from '@/platform/words';
 import { Field, TextArea } from '@/ui/field';
 import { Empty, Facts, LineLink, Lines, Panel, PanelBody } from '@/ui/panel';
 import { Sheet } from '@/ui/sheet';
 import { idOf, pageNumber, valueOf, withQuery } from '../../_lib/query';
 import { requirePageFor } from '../../_lib/session';
-import { plural, showDay } from '../../_lib/words';
 import { Pages, SearchBox } from '../../_parts/filters';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
 import { SplitView } from '../../_parts/split-view';

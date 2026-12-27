@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { listOwnDepartures } from '@/modules/departures';
+import { showDates } from '@/platform/words';
 import { Empty, Facts, Panel } from '@/ui/panel';
 import { requirePageFor } from '../../_lib/session';
-import { showDates } from '../../_lib/words';
 import { GroupMessages, LeadButtons } from '../../_parts/departure-parts';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
 

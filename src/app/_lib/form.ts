@@ -14,6 +14,11 @@ export function fieldsOf(form: FormData): Record<string, unknown> {
   return fields;
 }
 
+// The content of an uploaded file. Anything else is passed on as it is, and the module refuses it.
+export async function bytesOf(value: unknown): Promise<unknown> {
+  return value instanceof File ? new Uint8Array(await value.arrayBuffer()) : value;
+}
+
 const SECRET = /password|current|link/;
 
 // Runs a form and turns a refusal into a message. The text that `work` returns is the confirmation.

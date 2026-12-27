@@ -3,10 +3,10 @@ import { connection } from 'next/server';
 import Link from 'next/link';
 import { listPublishedServices } from '@/modules/catalog';
 import { showMoney } from '@/platform/money';
+import { plural } from '@/platform/words';
 import { Empty } from '@/ui/panel';
 import { Scene } from '@/ui/scene';
 import { kindNames } from '../_lib/labels';
-import { plural } from '../_lib/words';
 import { PublicFrame } from '../_parts/public-frame';
 
 export const metadata: Metadata = { title: 'Trips' };

@@ -1,6 +1,8 @@
+import type { BookingStatus, ChangeRequest } from '@/modules/bookings';
 import type { DocumentKind, Scene, ServiceKind, TaskKind } from '@/modules/catalog';
 import type { DepartureStatus } from '@/modules/departures';
 import type { Leave } from '@/modules/employees';
+import type { ProofStatus } from '@/modules/payment-proofs';
 import type { Tone } from '@/ui/status';
 
 // How states and kinds are written for people, in one place, so a word means the same on every page.
@@ -26,6 +28,23 @@ export const leaveStates: Record<Leave['status'], Label> = {
   approved: { tone: 'good', label: 'Approved' },
   rejected: { tone: 'bad', label: 'Not approved' },
   cancelled: { tone: 'over', label: 'Cancelled' },
+};
+
+export const bookingStates: Record<BookingStatus, Label> = {
+  pending: { tone: 'waiting', label: 'Waiting for payment' },
+  confirmed: { tone: 'good', label: 'Confirmed' },
+  completed: { tone: 'over', label: 'Completed' },
+  cancelled: { tone: 'bad', label: 'Cancelled' },
+};
+export const requestStates: Record<ChangeRequest['status'], Label> = {
+  pending: { tone: 'waiting', label: 'Waiting for an answer' },
+  approved: { tone: 'good', label: 'Done' },
+  rejected: { tone: 'bad', label: 'Not possible' },
+};
+export const proofStates: Record<ProofStatus, Label> = {
+  pending: { tone: 'waiting', label: 'Being checked' },
+  verified: { tone: 'good', label: 'Verified' },
+  rejected: { tone: 'bad', label: 'Rejected' },
 };
 
 export const optionsOf = <Value extends string>(names: Record<Value, string>) =>

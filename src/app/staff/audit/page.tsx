@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { roleNames, type Role } from '@/modules/access';
 import { checkAuditTrail, listAuditEntries, type EntryView } from '@/modules/audit-trail';
+import { plural, showMoment } from '@/platform/words';
 import { ButtonLink } from '@/ui/button';
 import { Empty, Lines, Panel } from '@/ui/panel';
 import { pageNumber, valueOf, withQuery } from '../../_lib/query';
 import { requirePageFor } from '../../_lib/session';
-import { plural, showMoment } from '../../_lib/words';
 import { Pages, SearchBox } from '../../_parts/filters';
 import { PageTitle, SignedInFrame } from '../../_parts/signed-in-frame';
 

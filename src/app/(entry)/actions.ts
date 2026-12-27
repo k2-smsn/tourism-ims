@@ -7,14 +7,16 @@ import { answer } from '../_lib/form';
 import { homeOf } from '../_lib/places';
 import { forgetSession, saveSession, sessionCode, signedIn, visitor } from '../_lib/session';
 
-async function enter(code: string): Promise<never> {
+async function enter(code: string, tripId?: unknown): Promise<never> {
   await saveSession(code);
   const actor = await findActor(code, (await visitor()).address);
+  // Somebody who came to book goes on with that trip. Only a number is taken over, so no other address can be put in.
+  if (actor?.permissions.has('trips.own') && typeof tripId === 'string' && /^[1-9]\d{0,14}$/.test(tripId)) redirect(`/trips/${tripId}/book`);
   redirect(actor ? homeOf(actor) : '/sign-in');
 }
 
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
-  return answer(form, async ({ email, password }) => enter(await signIn(await visitor(), { email, password })));
+  return answer(form, async ({ email, password, trip }) => enter(await signIn(await visitor(), { email, password }), trip));
 }
 
 export async function signOutAction(): Promise<void> {

@@ -106,6 +106,24 @@ export function SelectField({
   );
 }
 
+// Takes a photo or a PDF. The browser never keeps a chosen file after an answer, so it has to be chosen again.
+export function FileField({ label, hint, ...rest }: Basics & Omit<ComponentProps<'input'>, 'name' | 'id' | 'type'>) {
+  const { id, error, attributes } = useField({ name: rest.name, label, hint });
+  const element = useFocusOnError<HTMLInputElement>(error);
+  return (
+    <Frame id={id} label={label} hint={hint} error={error}>
+      <input
+        ref={element}
+        {...rest}
+        {...attributes}
+        type="file"
+        accept="image/jpeg,image/png,application/pdf"
+        className={classes(box, edge(error), 'file:mr-4 file:rounded-full file:border-0 file:bg-sunken file:px-4 file:py-1.5 file:font-semibold file:text-ink')}
+      />
+    </Frame>
+  );
+}
+
 export function PasswordField({ label, hint, ...rest }: Basics & Omit<ComponentProps<'input'>, 'name' | 'id' | 'type'>) {
   const { id, error, attributes } = useField({ name: rest.name, label, hint });
   const element = useFocusOnError<HTMLInputElement>(error);

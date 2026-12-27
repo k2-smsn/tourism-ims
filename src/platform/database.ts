@@ -1,0 +1,61 @@
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import { environment } from './environment';
+import { Refusal } from './refusal';
+
+export type Queries = Pick<NodePgDatabase, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
+
+export interface Change extends Queries {
+  // Adds a last step to the change. It runs after the work and before anything is saved.
+  beforeSaving(step: () => Promise<void>): void;
+}
+
+// The pool is kept on `globalThis`, because the development server loads this file again after every edit.
+const kept = globalThis as typeof globalThis & { islayaDatabase?: NodePgDatabase & { $client: Pool } };
+
+function connection() {
+  kept.islayaDatabase ??= drizzle(new Pool({ connectionString: environment.databaseUrl, max: 10 }));
+  return kept.islayaDatabase;
+}
+
+export function database(): Queries {
+  return connection();
+}
+
+export async function closeDatabase(): Promise<void> {
+  await kept.islayaDatabase?.$client.end();
+  delete kept.islayaDatabase;
+}
+
+const DEADLOCK = '40P01';
+const UNIQUE_VIOLATION = '23505';
+
+function postgresCode(error: unknown): string | undefined {
+  const cause = error instanceof Error && error.cause ? error.cause : error;
+  return (cause as { code?: string } | undefined)?.code;
+}
+
+export function isDuplicate(error: unknown): boolean {
+  return postgresCode(error) === UNIQUE_VIOLATION;
+}
+
+// Runs a group of changes as one unit: all of them are saved, or none.
+// Lock a record first and then read what the decision depends on, because a value read before the lock may be old.
+export async function change<Result>(work: (tx: Change) => Promise<Result>): Promise<Result> {
+  try {
+    return await connection().transaction(async (transaction) => {
+      const lastSteps: (() => Promise<void>)[] = [];
+      const tx: Change = Object.assign(transaction, {
+        beforeSaving: (step: () => Promise<void>) => void lastSteps.push(step),
+      });
+      const result = await work(tx);
+      for (const step of lastSteps) await step();
+      return result;
+    });
+  } catch (error) {
+    if (postgresCode(error) === DEADLOCK) {
+      throw new Refusal('Someone else changed this at the same moment. Please try again.');
+    }
+    throw error;
+  }
+}

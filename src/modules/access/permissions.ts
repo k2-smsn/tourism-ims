@@ -29,6 +29,7 @@ export const PERMISSIONS = {
   'appointments.view': { label: 'View appointments', roles: ['manager', 'travel_staff'] },
   'appointments.manage': { label: 'Receive customers at the office', roles: ['travel_staff'] },
   'travelers.check': { label: 'Check travelers and their documents', roles: ['travel_staff'] },
+  'announcements.send': { label: 'Send announcements', roles: ['manager'] },
   'orders.view': { label: 'View service orders', roles: ['manager', 'travel_staff'] },
   'orders.assign': { label: 'Assign service orders', roles: ['manager'] },
   'orders.work': { label: 'Work on the orders assigned to them', roles: ['travel_staff'] },

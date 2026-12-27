@@ -39,6 +39,16 @@ export async function readinessOf(actor: Actor, bookingId: number): Promise<Read
   return (await judgeAll([booking])).get(bookingId) ?? null;
 }
 
+// Every trip that is not over, for the reminders. It does not check a person, because no person asks.
+export async function comingReadiness(): Promise<{ booking: BookingView; readiness: Readiness }[]> {
+  const bookings = await comingBookings(database());
+  const found = await judgeAll(bookings);
+  return bookings.flatMap((booking) => {
+    const readiness = found.get(booking.id);
+    return readiness ? [{ booking, readiness }] : [];
+  });
+}
+
 export type ComingTrip = BookingView & { readiness: Readiness };
 
 // The trips that leave next, with a count for each state.
@@ -47,12 +57,7 @@ export async function listComingTrips(
   filter: { state?: string; page?: number },
 ): Promise<Pages & { trips: ComingTrip[]; counts: Record<ReadinessState, number> }> {
   requirePermission(actor, 'bookings.view');
-  const bookings = await comingBookings(database());
-  const readiness = await judgeAll(bookings);
-  const all = bookings.flatMap((booking) => {
-    const found = readiness.get(booking.id);
-    return found ? [{ ...booking, readiness: found }] : [];
-  });
+  const all = (await comingReadiness()).map(({ booking, readiness }) => ({ ...booking, readiness }));
   const counts = { ready: 0, needs_work: 0, at_risk: 0 };
   for (const trip of all) counts[trip.readiness.state] += 1;
   const shown = filter.state ? all.filter((trip) => trip.readiness.state === filter.state) : all;

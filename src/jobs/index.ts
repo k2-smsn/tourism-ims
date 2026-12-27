@@ -1,0 +1,27 @@
+import { releaseUnpaidBookings } from '@/modules/bookings';
+import { remindCustomers, sendWaitingMails } from '@/modules/notifications';
+
+// WHAT RUNS BY THE CLOCK
+// Every job can run at any time and as often as wanted, so a missed or a doubled call does no harm.
+
+const jobs = {
+  'release unpaid bookings': releaseUnpaidBookings,
+  'remind customers': remindCustomers,
+  'send waiting mails': sendWaitingMails,
+};
+
+export type JobReport = Record<string, number | 'failed'>;
+
+// Runs every job. One that fails does not stop the others.
+export async function runJobs(work: Record<string, () => Promise<number>> = jobs): Promise<JobReport> {
+  const report: JobReport = {};
+  for (const [name, job] of Object.entries(work)) {
+    try {
+      report[name] = await job();
+    } catch (error) {
+      console.error(`The job to ${name} failed.`, error);
+      report[name] = 'failed';
+    }
+  }
+  return report;
+}

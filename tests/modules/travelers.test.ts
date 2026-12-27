@@ -100,7 +100,7 @@ attackActions(
       run: checkDocument,
       who: ['travel_staff'],
       good: async () => ({ documentId: (await sent(await addPerson('customer'))).documentId, decision: 'rejected', reason: 'Too dark' }),
-      changes: ['traveler_documents'],
+      changes: ['notifications', 'traveler_documents'],
       accepts: { reason: fitsText(300) },
     },
   },

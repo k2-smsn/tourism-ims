@@ -57,6 +57,11 @@ async function withBalances(from: Queries, rows: Invoice[]): Promise<InvoiceRow[
   });
 }
 
+export async function waitingRefunds(from: Queries): Promise<number> {
+  const [found] = await from.select({ total: count() }).from(refunds).where(eq(refunds.status, 'pending'));
+  return found?.total ?? 0;
+}
+
 async function readInvoice(from: Queries, id: number): Promise<InvoiceView | null> {
   const [row] = await withBalances(from, await from.select().from(invoices).where(eq(invoices.id, id)));
   if (!row) return null;
@@ -109,6 +114,7 @@ export async function addCharge(
       after: { total: discount ? total - amount : total + amount },
     });
     await returnExcess(tx, actor, invoice, 'the price changed');
+    await announce(tx, actor, 'price changed', { invoiceId, label, amount: discount ? -amount : amount });
     await announce(tx, actor, 'invoice changed', { invoiceId });
   });
 }
@@ -135,5 +141,6 @@ export async function releaseRefund(actor: Actor, input: { refundId: unknown; re
       subjectId: invoice.id,
       summary: `${invoice.title}: ${showMoney(refund.amount)} was sent back, reference ${reference}`,
     });
+    await announce(tx, actor, 'refund released', { invoiceId: invoice.id, amount: refund.amount, reference });
   });
 }

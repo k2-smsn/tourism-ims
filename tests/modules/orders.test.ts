@@ -54,7 +54,7 @@ attackActions(
       run: assignOrder,
       who: ['manager'],
       good: async () => ({ orderId: (await addOrder()).orderId, accountId: (await staff()).accountId }),
-      changes: ['service_orders'],
+      changes: ['notifications', 'service_orders'],
     },
     finishTask: {
       run: finishTask,
@@ -115,7 +115,7 @@ attackActions(
       changes: ['bookings', 'service_orders'],
     },
   },
-  ['onBookingCancelled', 'onBookingConfirmed', 'onBookingMoved', 'onStaffLeavesRole', 'ordersOfBookings'],
+  ['onBookingCancelled', 'onBookingConfirmed', 'onBookingMoved', 'onStaffLeavesRole', 'ordersOfBookings', 'waitingOrders'],
 );
 
 describe('an order', () => {
@@ -130,7 +130,7 @@ describe('an order', () => {
     const unpaid = await addBooking();
     expect(await stateOf(unpaid.bookingId)).toBeUndefined();
     const { changed } = await outcomeOf(async () => confirmBooking(await staff(), { bookingId: unpaid.bookingId, reason: 'Trusted' }));
-    expect(changed).toEqual(['audit_entries', 'audit_tip', 'bookings', 'service_orders']);
+    expect(changed).toEqual(['audit_entries', 'audit_tip', 'bookings', 'notifications', 'service_orders']);
   });
 
   it('says how far it is', async () => {

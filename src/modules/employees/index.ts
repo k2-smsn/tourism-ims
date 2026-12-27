@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { bigint, date, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
@@ -55,6 +55,11 @@ export async function listLeaveRequests(actor: Actor): Promise<(Leave & { name: 
 export async function listOwnLeave(actor: Actor): Promise<Leave[]> {
   requirePermission(actor, 'leave.request');
   return database().select().from(leaves).where(eq(leaves.accountId, actor.accountId)).orderBy(desc(leaves.startsOn)).limit(50);
+}
+
+export async function waitingLeave(from: Queries): Promise<number> {
+  const [found] = await from.select({ total: count() }).from(leaves).where(eq(leaves.status, 'pending'));
+  return found?.total ?? 0;
 }
 
 // Used by the modules that give work to somebody.
@@ -134,5 +139,6 @@ export async function answerLeave(actor: Actor, input: { leaveId: unknown; decis
       before: { status: leave.status },
       after: { status },
     });
+    await announce(tx, actor, 'leave answered', { accountId: leave.accountId, from: leave.startsOn, to: leave.endsOn, approved: status === 'approved', answer });
   });
 }

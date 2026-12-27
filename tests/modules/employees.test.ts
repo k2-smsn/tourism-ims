@@ -30,12 +30,12 @@ attackActions(
       run: answerLeave,
       who: ['manager'],
       good: async () => ({ leaveId: await asked(), decision: 'approved', answer: 'Enjoy' }),
-      changes: ['leaves'],
+      changes: ['leaves', 'notifications'],
       optional: ['answer'],
       accepts: { answer: fitsText(300) },
     },
   },
-  ['isAway'],
+  ['isAway', 'waitingLeave'],
 );
 
 describe('leave', () => {

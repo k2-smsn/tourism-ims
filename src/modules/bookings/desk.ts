@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
+import { announce } from '@/modules/events';
 import { serviceById } from '@/modules/catalog';
 import { change, database } from '@/platform/database';
 import { optional, readChoice, readId, readText } from '@/platform/input';
@@ -94,7 +95,10 @@ export async function answerRequest(
       subjectId: booking.id,
       summary: `${await nameOf(tx, booking)}: the request to ${request.kind} was ${status}`,
     });
-    if (status === 'rejected') return;
+    if (status === 'rejected') {
+      await announce(tx, actor, 'request declined', { bookingId: booking.id, kind: request.kind, answer: answer ?? '' });
+      return;
+    }
     if (request.kind === 'move') {
       const day = request.departureId ? { departureId: request.departureId, startsOn: null } : { departureId: null, startsOn: request.startsOn };
       await move(tx, actor, booking, { ...day, withFee });

@@ -183,6 +183,7 @@ export async function assignGuide(actor: Actor, input: { departureId: unknown; g
       before: { guide: names.get(departure.guideId ?? 0) ?? null },
       after: { guide: guide?.name ?? null },
     });
+    if (guide && guide.accountId !== departure.guideId) await announce(tx, actor, 'guide assigned', { departureId: id, accountId: guide.accountId });
   });
 }
 

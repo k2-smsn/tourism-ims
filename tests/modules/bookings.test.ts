@@ -95,7 +95,7 @@ attackActions(
       run: confirmBooking,
       who: ['travel_staff'],
       good: async () => ({ bookingId: (await addBooking()).bookingId, reason: 'Pays on arrival' }),
-      changes: ['bookings', 'service_orders'],
+      changes: ['bookings', 'notifications', 'service_orders'],
       accepts: { reason: fitsText(300) },
     },
     moveBooking: {
@@ -105,7 +105,7 @@ attackActions(
         const trip = await addBooking();
         return { bookingId: trip.bookingId, departureId: await otherDay(trip.departureId), startsOn: '', fee: 'yes' };
       },
-      changes: ['bookings', 'departures', 'invoice_lines', 'invoices'],
+      changes: ['bookings', 'departures', 'invoice_lines', 'invoices', 'notifications'],
       optional: ['fee'],
       accepts: { startsOn: () => true },
     },
@@ -113,20 +113,22 @@ attackActions(
       run: cancelBooking,
       who: ['travel_staff'],
       good: async () => ({ bookingId: (await addBooking()).bookingId, ...cancelled }),
-      changes: ['bookings', 'departures', 'invoice_lines', 'invoices'],
+      changes: ['bookings', 'departures', 'invoice_lines', 'invoices', 'notifications'],
       accepts: { reason: fitsText(300) },
     },
     answerRequest: {
       run: answerRequest,
       who: ['travel_staff'],
       good: async () => ({ requestId: (await asked('cancel')).requestId, decision: 'approved', answer: 'Done', fee: '' }),
-      changes: ['bookings', 'change_requests', 'departures', 'invoice_lines', 'invoices', 'refunds', 'service_orders'],
+      changes: ['bookings', 'change_requests', 'departures', 'invoice_lines', 'invoices', 'notifications', 'refunds', 'service_orders'],
       optional: ['answer', 'fee'],
       accepts: { answer: fitsText(300) },
     },
   },
-  ['bookingsByIds', 'bookingsOfDepartures', 'comingBookings', 'createBooking', 'lockBooking', 'onDepartureCancelled', 'onInvoiceChanged',
-    'onOrderCompleted', 'releaseUnpaidBookings'],
+  [
+    'bookingOfInvoice', 'bookingsByIds', 'bookingsMadeBetween', 'bookingsOfDepartures', 'comingBookings', 'createBooking', 'lockBooking',
+    'onDepartureCancelled', 'onInvoiceChanged', 'onOrderCompleted', 'releaseUnpaidBookings', 'waitingRequests',
+  ],
 );
 
 describe('booking a trip', () => {
@@ -360,7 +362,7 @@ describe('requests of customers', () => {
     const desk = await staff();
     expect(await refusalOf(() => answerRequest(desk, { requestId: trip.requestId, decision: 'rejected', answer: '', fee: '' }))).toMatch(/Say why/);
     const { changed } = await outcomeOf(() => answerRequest(desk, { requestId: trip.requestId, decision: 'rejected', answer: 'The boat is paid', fee: 'yes' }));
-    expect(changed).toEqual([...AUDIT, 'change_requests']);
+    expect(changed).toEqual([...AUDIT, 'change_requests', 'notifications']);
     expect(await statusOf(trip.bookingId)).toBe('confirmed');
   });
 

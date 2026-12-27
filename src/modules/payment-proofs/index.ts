@@ -4,6 +4,7 @@ import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { dropPayment, expectPayment, lockInvoice, settle } from '@/modules/billing';
 import { customersByIds } from '@/modules/customers';
+import { announce } from '@/modules/events';
 import { change, database, isDuplicate, type Queries } from '@/platform/database';
 import { openFile, readUpload, withStoredFile, type StoredFile } from '@/platform/files';
 import { optional, readChoice, readId, readMoney, readText } from '@/platform/input';
@@ -50,6 +51,11 @@ export async function listProofs(actor: Actor, filter: { status?: string; page?:
   const rows = await from.select().from(proofs).where(where).orderBy(desc(proofs.id)).limit(limit).offset(offset);
   const customers = await customersByIds(from, rows.map((row) => row.customerId));
   return { ...place, proofs: rows.map((row) => ({ ...shown(row), customer: customers.get(row.customerId)?.name ?? '' })) };
+}
+
+export async function waitingProofs(from: Queries): Promise<number> {
+  const [found] = await from.select({ total: count() }).from(proofs).where(eq(proofs.status, 'pending'));
+  return found?.total ?? 0;
 }
 
 // A customer owns the proofs of their own invoices. Travel staff send one only for a customer without an account.
@@ -139,5 +145,6 @@ export async function checkProof(actor: Actor, input: { proofId: unknown; decisi
     const payment = { invoiceId: proof.invoiceId, source: SOURCE, reference: String(id) };
     if (status === 'verified') await settle(tx, actor, { ...payment, amount: proof.amount });
     else await dropPayment(tx, payment);
+    await announce(tx, actor, 'payment checked', { invoiceId: proof.invoiceId, amount: proof.amount, reason: proof.reason });
   });
 }

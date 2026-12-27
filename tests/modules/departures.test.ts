@@ -43,7 +43,7 @@ attackActions(
       run: assignGuide,
       who: ['manager'],
       good: async () => ({ ...(await tour()), guideId: (await addPerson('tour_guide')).accountId }),
-      changes: ['departures'],
+      changes: ['departures', 'notifications'],
       optional: ['guideId'],
     },
     cancelDeparture: {
@@ -68,7 +68,7 @@ attackActions(
     },
   },
   [
-    'bookableDepartures', 'departureIdsOfGuide', 'departuresByIds', 'lockDeparture', 'messagesOf', 'onLeaveApproved', 'onStaffLeavesRole',
+    'bookableDepartures', 'departureIdsOfGuide', 'departuresBetween', 'departuresByIds', 'lockDeparture', 'messagesOf', 'onLeaveApproved', 'onStaffLeavesRole',
     'releaseSeats', 'takeSeats',
   ],
 );

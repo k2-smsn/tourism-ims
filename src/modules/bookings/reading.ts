@@ -1,9 +1,9 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { balancesOf, type Balance } from '@/modules/billing';
 import { servicesByIds, type Service } from '@/modules/catalog';
 import { customerIdsNamed, customerOf, customersByIds, type Customer } from '@/modules/customers';
-import { today } from '@/platform/clock';
+import { endOf, startOf, today, type Day } from '@/platform/clock';
 import { database, type Queries } from '@/platform/database';
 import { readId } from '@/platform/input';
 import { pageOf, type Pages } from '@/platform/lists';
@@ -105,4 +105,19 @@ export async function bookingsOfDepartures(from: Queries, departureIds: number[]
     .where(and(inArray(bookings.departureId, departureIds), inArray(bookings.status, ['confirmed', 'completed'])))
     .orderBy(asc(bookings.id));
   return withDetails(from, rows);
+}
+
+export async function waitingRequests(from: Queries): Promise<number> {
+  const [found] = await from.select({ total: count() }).from(requests).where(eq(requests.status, 'pending'));
+  return found?.total ?? 0;
+}
+
+// The trip that an invoice pays for.
+export async function bookingOfInvoice(from: Queries, invoiceId: number): Promise<BookingView | undefined> {
+  return (await withDetails(from, await from.select().from(bookings).where(eq(bookings.invoiceId, invoiceId))))[0];
+}
+
+export async function bookingsMadeBetween(from: Queries, first: Day, last: Day): Promise<BookingView[]> {
+  const made = and(gte(bookings.createdAt, startOf(first)), lt(bookings.createdAt, endOf(last)));
+  return withDetails(from, await from.select().from(bookings).where(made));
 }

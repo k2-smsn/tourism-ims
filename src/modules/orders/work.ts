@@ -43,6 +43,7 @@ export async function assignOrder(actor: Actor, input: { orderId: unknown; accou
       before: { assignedTo: order.assignedTo },
       after: { assignedTo: accountId },
     });
+    await announce(tx, actor, 'order assigned', { orderId: id, bookingId: order.bookingId, accountId });
   });
 }
 

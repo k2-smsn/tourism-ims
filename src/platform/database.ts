@@ -8,6 +8,8 @@ export type Queries = Pick<NodePgDatabase, 'select' | 'insert' | 'update' | 'del
 export interface Change extends Queries {
   // Adds a last step to the change. It runs after the work and before anything is saved.
   beforeSaving(step: () => Promise<void>): void;
+  // Adds work for after everything is saved, such as an email. When it fails, the change stays.
+  afterSaving(step: () => Promise<unknown>): void;
 }
 
 // The pool is kept on `globalThis`, because the development server loads this file again after every edit.
@@ -42,11 +44,25 @@ export function isDuplicate(error: unknown): boolean {
 // Runs a group of changes as one unit: all of them are saved, or none.
 // Lock a record first and then read what the decision depends on, because a value read before the lock may be old.
 export async function change<Result>(work: (tx: Change) => Promise<Result>): Promise<Result> {
+  const afterwards: (() => Promise<unknown>)[] = [];
+  const result = await save(work, afterwards);
+  for (const step of afterwards) {
+    try {
+      await step();
+    } catch (error) {
+      console.error('Work after a saved change failed.', error);
+    }
+  }
+  return result;
+}
+
+async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (() => Promise<unknown>)[]): Promise<Result> {
   try {
     return await connection().transaction(async (transaction) => {
       const lastSteps: (() => Promise<void>)[] = [];
       const tx: Change = Object.assign(transaction, {
         beforeSaving: (step: () => Promise<void>) => void lastSteps.push(step),
+        afterSaving: (step: () => Promise<unknown>) => void afterwards.push(step),
       });
       const result = await work(tx);
       for (const step of lastSteps) await step();

@@ -69,7 +69,7 @@ attackActions(
       run: sendQuotation,
       who: ['travel_staff'],
       good: async () => ({ quotationId: await asked(await addPerson('customer')), ...offer }),
-      changes: ['quotations'],
+      changes: ['notifications', 'quotations'],
       accepts: { plan: fitsText(4000), amount: (value) => value === '1.5' },
     },
     acceptQuotation: {
@@ -86,7 +86,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  [],
+  ['quotationsAskedBetween', 'waitingQuotations'],
 );
 
 describe('asking for a price', () => {

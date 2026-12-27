@@ -1,6 +1,7 @@
 import { and, count, eq, sql } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
+import { announce } from '@/modules/events';
 import { lockBooking, type BookingView } from '@/modules/bookings';
 import { DOCUMENTS } from '@/modules/catalog';
 import { addDays, today } from '@/platform/clock';
@@ -173,5 +174,6 @@ export async function checkDocument(actor: Actor, input: { documentId: unknown; 
       summary: `Booking ${traveler.bookingId}: the ${document.kind} of ${traveler.name}`,
       after: status === 'rejected' ? { reason } : {},
     });
+    if (status === 'rejected') await announce(tx, actor, 'document rejected', { bookingId: traveler.bookingId, traveler: traveler.name, kind: document.kind });
   });
 }

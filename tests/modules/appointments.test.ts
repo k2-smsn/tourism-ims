@@ -41,21 +41,26 @@ attackActions(
       run: addAppointment,
       who: ['travel_staff'],
       good: async () => ({ ...wish(), customerId: (await addPerson('customer')).customerId }),
-      changes: ['appointments'],
+      changes: ['appointments', 'notifications'],
       accepts: { topic: fitsText(500) },
     },
-    confirmAppointment: { run: confirmAppointment, who: ['travel_staff'], good: async () => ({ appointmentId: await asked() }), changes: ['appointments'] },
+    confirmAppointment: { run: confirmAppointment, who: ['travel_staff'], good: async () => ({ appointmentId: await asked() }), changes: ['appointments', 'notifications'] },
     moveAppointment: {
       run: moveAppointment,
       who: ['travel_staff'],
       good: async () => ({ appointmentId: await asked(), day: officeDay(9), hour: '14' }),
-      changes: ['appointments'],
+      changes: ['appointments', 'notifications'],
     },
     cancelAppointment: {
       run: cancelAppointment,
       who: ['travel_staff', 'customer'],
-      good: async (actor) => ({ appointmentId: await asked(wish(), actor.role === 'customer' ? (actor as TestPerson) : undefined), reason: 'The office is closed' }),
-      changes: ['appointments'],
+      // A customer cancels a visit that somebody has confirmed, so there is somebody to tell.
+      good: async (actor) => {
+        const appointmentId = await asked(wish(), actor.role === 'customer' ? (actor as TestPerson) : undefined);
+        if (actor.role === 'customer') await confirmAppointment(await addPerson('travel_staff'), { appointmentId });
+        return { appointmentId, reason: 'The office is closed' };
+      },
+      changes: ['appointments', 'notifications'],
       accepts: { reason: fitsText(300) },
     },
     completeAppointment: {
@@ -65,7 +70,7 @@ attackActions(
       changes: ['appointments'],
     },
   },
-  ['onLeaveApproved', 'onStaffLeavesRole'],
+  ['onLeaveApproved', 'onStaffLeavesRole', 'waitingAppointments'],
 );
 
 describe('the time of a visit', () => {

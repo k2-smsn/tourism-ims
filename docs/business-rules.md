@@ -99,6 +99,23 @@ else is **Needs work**.
 - The price of a sent quotation changes only by sending it again.
 - A customer has up to five quotation requests waiting. A quotation covers up to 100 people.
 
+## Reports
+
+- Money counts on the day accounting verified the payment or released the refund. Trips count on the day they were booked,
+  and seats on the day the tour leaves.
+- What customers owe, what is late and what has to be sent back is always as of today.
+- The manager sees both reports, and accounting the one about money.
+
+## Messages
+
+- A customer hears of every answer and every change to their trip, in the app and by email. Staff read theirs in the app.
+- Nobody gets a message about something they did themselves. A customer without an account gets the email only. Without an
+  email, the person who works on the trip is asked to call.
+- Work that any colleague can take is a number in the menu, and not a message to all of them.
+- A reminder of what the customer still has to do comes seven days before, the day before, and once when it is late.
+- The manager sends announcements to customers, staff or everybody. They are not emailed.
+- An email that could not be sent is tried five times. The change it is about is saved in any case.
+
 ## Audit trail
 
 - It says who did what, when, and what changed. It says that a passport number, birthdate, address, special need or

@@ -6,6 +6,7 @@ import { expect, signInAs, test } from './world';
 const pages: Record<string, Role[]> = {
   '/account': [...ROLES],
   '/appointments': ['customer'],
+  '/messages': [...ROLES],
   '/my-trips': ['customer'],
   '/staff/accounts': ['administrator'],
   '/staff/appointments': ['manager', 'travel_staff'],

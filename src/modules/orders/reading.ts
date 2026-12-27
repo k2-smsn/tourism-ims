@@ -92,3 +92,9 @@ export async function ordersOfBookings(from: Queries, bookingIds: number[]): Pro
   const views = await withTasks(from, await from.select().from(orders).where(inArray(orders.bookingId, bookingIds)));
   return new Map(views.map((view) => [view.bookingId, view]));
 }
+
+// Orders that nobody works on yet.
+export async function waitingOrders(from: Queries): Promise<number> {
+  const [found] = await from.select({ total: count() }).from(orders).where(and(eq(orders.status, 'open'), isNull(orders.assignedTo)));
+  return found?.total ?? 0;
+}

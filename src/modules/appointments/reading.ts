@@ -3,7 +3,7 @@ import { requirePermission, type Actor } from '@/modules/access';
 import { customerOf, customersByIds, type Customer } from '@/modules/customers';
 import { accountNames } from '@/modules/identity';
 import { today } from '@/platform/clock';
-import { database } from '@/platform/database';
+import { database, type Queries } from '@/platform/database';
 import { readId } from '@/platform/input';
 import { pageOf, type Pages } from '@/platform/lists';
 import { appointments, type Appointment } from './tables';
@@ -62,4 +62,9 @@ export async function listOwnAppointments(actor: Actor): Promise<{ coming: Appoi
     .orderBy(desc(appointments.day), desc(appointments.hour))
     .limit(20);
   return { coming: await withNames(coming), past: await withNames(past) };
+}
+
+export async function waitingAppointments(from: Queries): Promise<number> {
+  const [found] = await from.select({ total: count() }).from(appointments).where(eq(appointments.status, 'pending'));
+  return found?.total ?? 0;
 }

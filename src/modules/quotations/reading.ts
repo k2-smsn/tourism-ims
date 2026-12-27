@@ -1,9 +1,9 @@
-import { and, count, desc, eq, gt, inArray, lte, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, lt, lte, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { servicesByIds, type Service } from '@/modules/catalog';
 import { customerIdsNamed, customerOf, customersByIds, type Customer } from '@/modules/customers';
-import { clock } from '@/platform/clock';
-import { database } from '@/platform/database';
+import { clock, endOf, startOf, type Day } from '@/platform/clock';
+import { database, type Queries } from '@/platform/database';
 import { readId } from '@/platform/input';
 import { pageOf, type Pages } from '@/platform/lists';
 import { quotations, type Quotation, type QuotationState } from './tables';
@@ -68,4 +68,15 @@ export async function findOwnQuotation(actor: Actor, quotationId: unknown): Prom
   const customer = await customerOf(database(), actor);
   const rows = await database().select().from(quotations).where(and(eq(quotations.id, id), eq(quotations.customerId, customer.id)));
   return (await withDetails(rows))[0] ?? null;
+}
+
+export async function waitingQuotations(from: Queries): Promise<number> {
+  const [found] = await from.select({ total: count() }).from(quotations).where(inState('requested'));
+  return found?.total ?? 0;
+}
+
+export async function quotationsAskedBetween(from: Queries, first: Day, last: Day): Promise<{ asked: number; accepted: number }> {
+  const asked = and(gte(quotations.createdAt, startOf(first)), lt(quotations.createdAt, endOf(last)));
+  const rows = await from.select({ status: quotations.status }).from(quotations).where(asked);
+  return { asked: rows.length, accepted: rows.filter((row) => row.status === 'accepted').length };
 }

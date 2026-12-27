@@ -32,9 +32,10 @@ export async function accountNames(from: Queries, ids: (number | null)[]): Promi
 }
 
 // Holds a member of staff until the change is saved, so nobody closes the account or approves leave while work is given
-// to them. Refuses when they cannot do the work of this role.
+// to them. Refuses when they cannot do the work of this role. The lock leaves room for records that only point to the
+// account, such as a message, because waiting for those could block both sides.
 export async function lockStaffMember(tx: Change, accountId: number, role?: Role): Promise<StaffMember> {
-  const [member] = await tx.select(shown).from(accounts).where(eq(accounts.id, accountId)).for('update');
+  const [member] = await tx.select(shown).from(accounts).where(eq(accounts.id, accountId)).for('no key update');
   if (!member || (role && (member.role !== role || member.status !== 'active'))) {
     throw new Refusal(`Choose somebody who works here${role ? ` as ${roleNames[role].toLowerCase()}` : ''}.`);
   }

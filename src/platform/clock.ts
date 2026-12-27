@@ -24,6 +24,10 @@ export function hoursFromNow(hours: number): Date {
   return new Date(clock.now().getTime() + hours * 60 * 60 * 1000);
 }
 
+// The first moment of a day at the office, and the first moment after the last day.
+export const startOf = (day: Day): Date => momentAt(day, '00:00');
+export const endOf = (day: Day): Date => startOf(addDays(day, 1));
+
 // The moment of a time at the office, such as `09:00`. The Philippines has no summer time.
 export function momentAt(day: Day, time: string): Date {
   return new Date(`${day}T${time}:00+08:00`);

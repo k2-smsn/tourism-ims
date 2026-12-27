@@ -76,7 +76,10 @@ attackActions(
       accepts: { reference: fitsText(100) },
     },
   },
-  ['addFee', 'balanceOf', 'balancesOf', 'cancelInvoice', 'dropPayment', 'expectPayment', 'lockInvoice', 'moveInvoice', 'openInvoice', 'settle'],
+  [
+    'addFee', 'balanceOf', 'balancesOf', 'cancelInvoice', 'dropPayment', 'expectPayment', 'lockInvoice', 'moneyBetween', 'moneyOpen',
+    'moveInvoice', 'openInvoice', 'settle', 'waitingRefunds',
+  ],
 );
 
 describe('what is owed', () => {

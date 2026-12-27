@@ -1,5 +1,5 @@
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
-import { today } from '@/platform/clock';
+import { and, asc, eq, gt, gte, inArray, lte, ne, sql } from 'drizzle-orm';
+import { today, type Day } from '@/platform/clock';
 import { database, type Change, type Queries } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import { lockDeparture } from './planning';
@@ -21,6 +21,12 @@ export async function departuresByIds(from: Queries, ids: (number | null)[]): Pr
   if (known.length === 0) return new Map();
   const rows = await from.select().from(departures).where(inArray(departures.id, known));
   return new Map(rows.map((row) => [row.id, row]));
+}
+
+// Departures that leave in a period, without the cancelled ones.
+export async function departuresBetween(from: Queries, first: Day, last: Day): Promise<Departure[]> {
+  const leaving = and(gte(departures.startsOn, first), lte(departures.startsOn, last), ne(departures.status, 'cancelled'));
+  return from.select().from(departures).where(leaving);
 }
 
 // The numbers of the departures that a guide leads.

@@ -4,6 +4,7 @@ import { record } from '@/modules/audit';
 import { createBooking } from '@/modules/bookings';
 import { serviceById } from '@/modules/catalog';
 import { customerOf, customersByIds, lockCustomer } from '@/modules/customers';
+import { announce } from '@/modules/events';
 import { addDays, hoursFromNow, today } from '@/platform/clock';
 import { change, type Change } from '@/platform/database';
 import { optional, readComingDay, readId, readLines, readMoney, readText, readWhole } from '@/platform/input';
@@ -95,6 +96,7 @@ export async function sendQuotation(actor: Actor, input: { quotationId: unknown;
       before: { amount: quotation.amount },
       after: { amount },
     });
+    await announce(tx, actor, 'quotation answered', { quotationId: id, customerId: quotation.customerId, serviceId: quotation.serviceId, amount, reason: null });
   });
 }
 
@@ -140,5 +142,6 @@ export async function declineQuotation(actor: Actor, input: { quotationId: unkno
     if (quotation.byStaff && !reason) throw new Refusal('Say why, so the customer understands.', 'reason');
     await tx.update(quotations).set({ status: 'declined', declineReason: reason }).where(eq(quotations.id, id));
     record(tx, actor, { action: 'Decline quotation', subject: 'Quotations', subjectId: id, summary: await nameOf(tx, quotation) });
+    await announce(tx, actor, 'quotation answered', { quotationId: id, customerId: quotation.customerId, serviceId: quotation.serviceId, amount: null, reason });
   });
 }

@@ -3,6 +3,7 @@ import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
 import { record, type Person } from '@/modules/audit';
 import { customerOf, customersByIds, lockCustomer } from '@/modules/customers';
 import { isAway } from '@/modules/employees';
+import { announce, type Events } from '@/modules/events';
 import { lockStaffMember } from '@/modules/identity';
 import { addDays, clock, momentAt, today, type Day } from '@/platform/clock';
 import { change, isDuplicate, type Change } from '@/platform/database';
@@ -61,9 +62,17 @@ async function lockOpen(tx: Change, id: number): Promise<Appointment> {
 
 // ASKING
 
-async function add(tx: Change, actor: Actor, values: Pick<Appointment, 'customerId' | 'day' | 'hour' | 'topic'> & Partial<Appointment>): Promise<void> {
+async function add(tx: Change, actor: Actor, values: Pick<Appointment, 'customerId' | 'day' | 'hour' | 'topic'> & Partial<Appointment>): Promise<Appointment> {
   const [appointment] = await tx.insert(appointments).values(values).returning();
-  record(tx, actor, { action: 'Add appointment', subject: 'Appointments', subjectId: appointment?.id, summary: await nameOf(tx, values) });
+  if (!appointment) throw new Error('The appointment was not saved.');
+  record(tx, actor, { action: 'Add appointment', subject: 'Appointments', subjectId: appointment.id, summary: await nameOf(tx, values) });
+  return appointment;
+}
+
+// Tells about a visit as it is after the change. The person who had it before may be somebody else.
+async function tell(tx: Change, actor: Actor, visit: Appointment, change: Events['appointment changed']['change'], reason: string | null = null): Promise<void> {
+  const { customerId, staffId, day, hour } = visit;
+  await announce(tx, actor, 'appointment changed', { customerId, staffId, day, hour, change, reason });
 }
 
 export async function askForAppointment(actor: Actor, input: Moment & { topic: unknown }): Promise<void> {
@@ -93,7 +102,7 @@ export async function addAppointment(actor: Actor, input: Moment & { customerId:
     change(async (tx) => {
       await lockHost(tx, actor.accountId, moment.day);
       await lockCustomer(tx, customerId);
-      await add(tx, actor, { customerId, ...moment, topic, status: 'confirmed', staffId: actor.accountId });
+      await tell(tx, actor, await add(tx, actor, { customerId, ...moment, topic, status: 'confirmed', staffId: actor.accountId }), 'confirmed');
     }),
   );
 }
@@ -115,6 +124,7 @@ export async function confirmAppointment(actor: Actor, input: { appointmentId: u
       if (appointment.day < today()) throw new Refusal('This day has passed. Cancel the appointment or move it.');
       await tx.update(appointments).set({ status: 'confirmed', staffId: actor.accountId }).where(eq(appointments.id, id));
       record(tx, actor, { action: 'Confirm appointment', subject: 'Appointments', subjectId: id, summary: await nameOf(tx, appointment) });
+      await tell(tx, actor, appointment, appointment.staffId === null ? 'confirmed' : 'taken over');
     }),
   );
 }
@@ -137,6 +147,7 @@ export async function moveAppointment(actor: Actor, input: Moment & { appointmen
         before: { day: appointment.day, hour: appointment.hour },
         after: { ...moment },
       });
+      await tell(tx, actor, { ...appointment, ...moment }, 'moved');
     }),
   );
 }
@@ -155,6 +166,7 @@ export async function cancelAppointment(actor: Actor, input: { appointmentId: un
     }
     await tx.update(appointments).set({ status: 'cancelled', cancelReason }).where(eq(appointments.id, id));
     record(tx, actor, { action: 'Cancel appointment', subject: 'Appointments', subjectId: id, summary: await nameOf(tx, appointment) });
+    await tell(tx, actor, appointment, 'cancelled', cancelReason);
   });
 }
 

@@ -30,7 +30,7 @@ attackActions(
       accepts: { bookingId: () => true },
     },
   },
-  [],
+  ['comingReadiness'],
 );
 
 describe('each check', () => {

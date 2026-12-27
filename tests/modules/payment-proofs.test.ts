@@ -49,12 +49,12 @@ attackActions(
       run: checkProof,
       who: ['accounting'],
       good: async () => ({ proofId: (await sent()).proofId, decision: 'rejected', reason: 'The photo is blurred' }),
-      changes: ['payment_proofs', 'payments'],
+      changes: ['notifications', 'payment_proofs', 'payments'],
       optional: [],
       accepts: { reason: fitsText(300) },
     },
   },
-  [],
+  ['waitingProofs'],
 );
 
 describe('sending a payment', () => {
@@ -111,7 +111,7 @@ describe('checking a payment', () => {
   it('settles the invoice and confirms the trip', async () => {
     const trip = await sent();
     const { changed } = await outcomeOf(async () => checkProof(await accountant(), { proofId: trip.proofId, decision: 'verified', reason: 'ignored' }));
-    expect(changed).toEqual(['audit_entries', 'audit_tip', 'bookings', 'payment_proofs', 'payments', 'service_orders']);
+    expect(changed).toEqual(['audit_entries', 'audit_tip', 'bookings', 'notifications', 'payment_proofs', 'payments', 'service_orders']);
     expect(await balanceOf(database(), trip.invoiceId)).toMatchObject({ paid: 600_000, waiting: 0 });
     expect(await statusOf(trip.bookingId)).toBe('confirmed');
   });

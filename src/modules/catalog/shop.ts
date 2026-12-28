@@ -7,7 +7,7 @@ import { services, serviceTasks, type Service, type ServiceTask } from './tables
 // WHAT EVERYBODY SEES
 
 export async function listPublishedServices(): Promise<Service[]> {
-  return database().select().from(services).where(eq(services.published, true)).orderBy(asc(services.name));
+  return publishedServices(database());
 }
 
 export async function findPublishedService(serviceId: unknown): Promise<Service | null> {
@@ -16,6 +16,10 @@ export async function findPublishedService(serviceId: unknown): Promise<Service 
 }
 
 // WHAT OTHER MODULES MAY ASK
+
+export async function publishedServices(from: Queries): Promise<Service[]> {
+  return from.select().from(services).where(eq(services.published, true)).orderBy(asc(services.name));
+}
 
 export async function servicesByIds(from: Queries, ids: number[]): Promise<Map<number, Service>> {
   if (ids.length === 0) return new Map();

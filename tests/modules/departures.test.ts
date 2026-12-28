@@ -68,7 +68,7 @@ attackActions(
     },
   },
   [
-    'bookableDepartures', 'departureIdsOfGuide', 'departuresBetween', 'departuresByIds', 'lockDeparture', 'messagesOf', 'onLeaveApproved', 'onStaffLeavesRole',
+    'bookableDepartures', 'departureIdsOfGuide', 'departuresBetween', 'departuresByIds', 'departuresOnOffer', 'lockDeparture', 'messagesOf', 'onLeaveApproved', 'onStaffLeavesRole',
     'releaseSeats', 'takeSeats',
   ],
 );

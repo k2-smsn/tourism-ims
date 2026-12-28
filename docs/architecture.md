@@ -34,8 +34,10 @@ src/ui         design system. Knows no business rules.
 6. **A module announces what happened.** One table in `src/modules/events` says who reacts to it. The reactions run in the
    same database transaction, so everything is saved or nothing is.
 7. **Outside services sit behind `src/platform`.** Changing the mail service changes one file.
-8. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, sends waiting emails, forgets
-   old visits and deletes old passport numbers and documents. Each job can run at any time and as often as wanted.
+8. **Visitors do not need the database.** `showcase` keeps a saved copy of the published trips, the free seats and the contacts,
+   and makes a new one after every change to them. Without a session, no page asks the database.
+9. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, renews the public pages, sends
+   waiting emails, forgets old visits and deletes old passport numbers and documents. Each job can run at any time and as often as wanted.
 
 ### How money arrives
 

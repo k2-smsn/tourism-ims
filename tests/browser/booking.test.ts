@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Role } from '../../src/modules/access/roles';
-import { addPerson, expect, hold, PASSWORD, query, replay, signInAs, test } from './world';
+import { addPerson, expect, forgetShowcase, hold, PASSWORD, query, replay, signInAs, test } from './world';
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 const receipt = {
@@ -19,6 +19,7 @@ async function addTrip(seats = 8): Promise<{ id: number; name: string; departure
   const [departure] = await query<{ id: string }>('INSERT INTO departures (service_id, starts_on, ends_on, seats) VALUES ($1, $2, $3, $4) RETURNING id', [
     service?.id, inDays(60), inDays(62), seats,
   ]);
+  await forgetShowcase();
   return { id: Number(service?.id), name, departureId: Number(departure?.id) };
 }
 

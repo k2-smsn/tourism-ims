@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { environment } from './environment';
 import { Refusal } from './refusal';
+import { storage } from './storage';
 
 // Private files, such as a photo of an ID. A file is opened only through the module that owns it.
 
@@ -17,9 +15,6 @@ const kinds = [
 function startsWith(bytes: Uint8Array, first: number[]): boolean {
   return first.every((byte, index) => bytes[index] === byte);
 }
-
-// The build must not follow this path, because it would pack the whole repository into the server bundle.
-const placeOf = (key: string) => join(/* turbopackIgnore: true */ environment.fileFolder, key);
 
 export interface StoredFile {
   type: string;
@@ -43,8 +38,7 @@ export function readUpload(value: unknown, field: string): Upload {
 // Stores the file, runs the work that remembers its key, and removes the file again when that work fails.
 export async function withStoredFile<Result>(upload: Upload, work: (key: string) => Promise<Result>): Promise<Result> {
   const key = `${randomUUID()}.${upload.extension}`;
-  await mkdir(environment.fileFolder, { recursive: true });
-  await writeFile(placeOf(key), upload.bytes);
+  await storage.save(key, upload.bytes);
   try {
     return await work(key);
   } catch (error) {
@@ -54,11 +48,13 @@ export async function withStoredFile<Result>(upload: Upload, work: (key: string)
 }
 
 export async function removeFile(key: string): Promise<void> {
-  await rm(placeOf(key), { force: true });
+  await storage.remove(key);
 }
 
 export async function openFile(key: string): Promise<StoredFile> {
   const kind = kinds.find(({ extension }) => key.endsWith(`.${extension}`));
   if (!kind || !/^[0-9a-f-]{36}\.[a-z]+$/.test(key)) throw new Error('This is not the key of a file.');
-  return { type: kind.type, bytes: new Uint8Array(await readFile(placeOf(key))) };
+  const bytes = await storage.load(key);
+  if (!bytes) throw new Refusal('This file was just deleted or replaced.');
+  return { type: kind.type, bytes };
 }

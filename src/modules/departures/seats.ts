@@ -1,20 +1,24 @@
 import { and, asc, eq, gt, gte, inArray, lte, ne, sql } from 'drizzle-orm';
+import { theSystem } from '@/modules/audit';
+import { announce } from '@/modules/events';
 import { today, type Day } from '@/platform/clock';
 import { database, type Change, type Queries } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import { lockDeparture } from './planning';
 import { departures, type Departure } from './tables';
 
-// What visitors see: days that can still be booked. A full departure is shown too, with no seats left.
-export async function bookableDepartures(serviceId: number): Promise<Pick<Departure, 'id' | 'startsOn' | 'endsOn' | 'seats' | 'seatsTaken'>[]> {
-  return database()
-    .select({ id: departures.id, startsOn: departures.startsOn, endsOn: departures.endsOn, seats: departures.seats, seatsTaken: departures.seatsTaken })
-    .from(departures)
-    .where(and(eq(departures.serviceId, serviceId), eq(departures.status, 'open'), gt(departures.startsOn, today())))
-    .orderBy(asc(departures.startsOn));
+// Days that can still be booked. A full departure is one of them, with no seats left.
+const onOffer = () => and(eq(departures.status, 'open'), gt(departures.startsOn, today()));
+
+export async function bookableDepartures(serviceId: number): Promise<Departure[]> {
+  return database().select().from(departures).where(and(eq(departures.serviceId, serviceId), onOffer())).orderBy(asc(departures.startsOn));
 }
 
 // WHAT OTHER MODULES MAY ASK
+
+export async function departuresOnOffer(from: Queries): Promise<Departure[]> {
+  return from.select().from(departures).where(onOffer()).orderBy(asc(departures.startsOn));
+}
 
 export async function departuresByIds(from: Queries, ids: (number | null)[]): Promise<Map<number, Departure>> {
   const known = ids.filter((id) => id !== null);
@@ -42,9 +46,11 @@ export async function takeSeats(tx: Change, departureId: number, people: number)
   const left = departure.seats - departure.seatsTaken;
   if (people > left) throw new Refusal(left === 0 ? 'This departure is full.' : `Only ${left} seats are left on this departure.`, 'people');
   await tx.update(departures).set({ seatsTaken: departure.seatsTaken + people }).where(eq(departures.id, departureId));
+  await announce(tx, theSystem, 'offer changed', {});
   return departure;
 }
 
 export async function releaseSeats(tx: Change, departureId: number, people: number): Promise<void> {
   await tx.update(departures).set({ seatsTaken: sql`${departures.seatsTaken} - ${people}` }).where(eq(departures.id, departureId));
+  await announce(tx, theSystem, 'offer changed', {});
 }

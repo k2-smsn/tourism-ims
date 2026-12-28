@@ -50,7 +50,7 @@ attackActions(
     addServiceTask: { run: addServiceTask, who: ['manager'], good: task, changes: ['service_tasks'], accepts: { ...texts, daysBefore: (value) => value === '0' || value === 0 } },
     removeServiceTask: { run: removeServiceTask, who: ['manager'], good: addTask, changes: ['service_tasks'] },
   },
-  ['findPublishedService', 'listPublishedServices', 'serviceById', 'servicesByIds', 'standardTasks'],
+  ['findPublishedService', 'listPublishedServices', 'publishedServices', 'serviceById', 'servicesByIds', 'standardTasks'],
 );
 
 describe('services', () => {

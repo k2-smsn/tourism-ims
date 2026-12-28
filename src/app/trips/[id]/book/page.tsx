@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { findPublishedService } from '@/modules/catalog';
 import { readSettings } from '@/modules/settings';
+import { findShownTrip } from '@/modules/showcase';
 import { showMoney } from '@/platform/money';
 import { plural } from '@/platform/words';
 import { Field, TextArea } from '@/ui/field';
@@ -16,11 +17,15 @@ export const metadata: Metadata = { title: 'Book a trip' };
 
 export default async function BookPage({ params }: PageProps<'/trips/[id]/book'>) {
   const { id } = await params;
+  const actor = await signedIn();
+  if (!actor) {
+    const trip = await findShownTrip(id);
+    if (!trip) notFound();
+    redirect(`/sign-in?trip=${trip.id}`);
+  }
+  if (!actor.permissions.has('trips.own')) notFound();
   const service = /^[1-9]\d{0,14}$/.test(id) ? await findPublishedService(id) : null;
   if (!service) notFound();
-  const actor = await signedIn();
-  if (!actor) redirect(`/sign-in?trip=${service.id}`);
-  if (!actor.permissions.has('trips.own')) notFound();
   if (service.price === null) {
     return (
       <StepFrame title={service.name} intro="Tell us what you have in mind. Travel staff answer with a plan and a price, and nothing is booked until you accept it.">

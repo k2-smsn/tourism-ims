@@ -95,6 +95,7 @@ export async function addDeparture(actor: Actor, input: { serviceId: unknown; st
         subjectId: departure.id,
         summary: `${service.name} on ${showDate(startsOn)} with ${seats} seats`,
       });
+      await announce(tx, actor, 'offer changed', {});
       return departure.id;
     });
   } catch (error) {
@@ -120,6 +121,7 @@ export async function changeSeats(actor: Actor, input: { departureId: unknown; s
       before: { seats: departure.seats },
       after: { seats },
     });
+    await announce(tx, actor, 'offer changed', {});
   });
 }
 
@@ -138,6 +140,7 @@ export async function openDeparture(actor: Actor, input: { departureId: unknown;
       subjectId: id,
       summary: await nameOf(tx, departure),
     });
+    await announce(tx, actor, 'offer changed', {});
   });
 }
 
@@ -205,6 +208,7 @@ export async function cancelDeparture(actor: Actor, input: { departureId: unknow
       after: { status: 'cancelled' },
     });
     await announce(tx, actor, 'departure cancelled', { departureId: id, reason });
+    await announce(tx, actor, 'offer changed', {});
   });
 }
 

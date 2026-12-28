@@ -1,6 +1,7 @@
 import { releaseUnpaidBookings } from '@/modules/bookings';
 import { forgetOldVisits } from '@/modules/identity';
 import { remindCustomers, sendWaitingMails } from '@/modules/notifications';
+import { renewShowcase } from '@/modules/showcase';
 import { forgetOldPassports } from '@/modules/travelers';
 
 // WHAT RUNS BY THE CLOCK
@@ -9,6 +10,7 @@ import { forgetOldPassports } from '@/modules/travelers';
 const jobs = {
   'release unpaid bookings': releaseUnpaidBookings,
   'remind customers': remindCustomers,
+  'renew the public pages': renewShowcase,
   'send waiting mails': sendWaitingMails,
   'forget old visits': forgetOldVisits,
   'forget old passports': forgetOldPassports,

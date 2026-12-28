@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
+import { announce } from '@/modules/events';
 import { change, database, isDuplicate, type Change } from '@/platform/database';
 import { readChoice, readId, readLines, readMoney, readText, readWhole } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
@@ -106,6 +107,7 @@ export async function editService(actor: Actor, input: Details & { serviceId: un
         before: flat(service),
         after: flat(details),
       });
+      await announce(tx, actor, 'offer changed', {});
     });
   } catch (error) {
     if (isDuplicate(error)) throw new Refusal(sameName, 'name');
@@ -127,6 +129,7 @@ export async function publishService(actor: Actor, input: { serviceId: unknown; 
       subjectId: id,
       summary: `${service.name} was ${published ? 'published' : 'hidden'}`,
     });
+    await announce(tx, actor, 'offer changed', {});
   });
 }
 

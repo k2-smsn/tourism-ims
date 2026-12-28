@@ -1,11 +1,11 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test as base, type BrowserContext, type Page, type Request } from '@playwright/test';
 import type { Client, QueryResultRow } from 'pg';
 import { withClient } from '../../tools/postgres';
 import type { Role } from '../../src/modules/access/roles';
 import { hashOf, newCode } from '../../src/modules/identity/codes';
-import { environment, PASSWORD, site } from './settings';
+import { environment, PASSWORD, site, sleepySite } from './settings';
 
 export { PASSWORD, site };
 // The hash of the password above, so the tests do not compute it for every person.
@@ -13,6 +13,11 @@ let passwordHash: Promise<string> | undefined;
 
 export async function query<Row extends QueryResultRow>(text: string, values: unknown[] = []): Promise<Row[]> {
   return withClient(environment.DATABASE_URL, async (client: Client) => (await client.query<Row>(text, values)).rows);
+}
+
+// A trip that was added with a query is not in the copy that visitors see. Without a copy, the next visitor gets a new one.
+export async function forgetShowcase(): Promise<void> {
+  await rm(join(environment.FILE_FOLDER, 'showcase.json'), { force: true });
 }
 
 export interface Person {
@@ -85,7 +90,9 @@ export const test = base.extend<{ quietPage: void }>({
       const problems: string[] = [];
       page.on('pageerror', (error) => problems.push(error.message));
       page.on('console', (message) => {
-        if (message.type() === 'error' && !/status of 404/.test(message.text())) problems.push(message.text());
+        // The waiting page answers with 503 on purpose, and only on the site whose database falls asleep.
+        const expected = message.location().url.startsWith(sleepySite) ? /status of (404|503)/ : /status of 404/;
+        if (message.type() === 'error' && !expected.test(message.text())) problems.push(message.text());
       });
       await use();
       expect(problems).toEqual([]);

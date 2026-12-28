@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
-import { readSettings } from '@/modules/settings';
+import { readShowcase } from '@/modules/showcase';
 import { Facts, Panel } from '@/ui/panel';
 import { PublicFrame } from '../_parts/public-frame';
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Contact' };
 
 export default async function ContactPage() {
   await connection();
-  const { officeAddress, officePhone, officeEmail, officeHours } = await readSettings();
+  const { officeAddress, officePhone, officeEmail, officeHours } = (await readShowcase()).office;
   return (
     <PublicFrame>
       <div className="mx-auto max-w-xl px-5 py-14">

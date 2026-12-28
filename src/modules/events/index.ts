@@ -13,6 +13,8 @@ export interface Events {
   // Told before it is saved, so a module with work on these days can refuse.
   'leave approved': { accountId: number; from: Day; to: Day };
   'leave answered': { accountId: number; from: Day; to: Day; approved: boolean; answer: string | null };
+  // Something that visitors see is different, such as a price, a date or the seats that are left.
+  'offer changed': Record<string, never>;
   'departure cancelled': { departureId: number; reason: string };
   'guide assigned': { departureId: number; accountId: number };
   'departure completed': { departureId: number };
@@ -63,6 +65,7 @@ const listeners: { [Name in keyof Events]: (() => Promise<Listener<Name>>)[] } =
     async () => (await import('@/modules/appointments')).onLeaveApproved,
   ],
   'leave answered': [messages('leave answered')],
+  'offer changed': [async () => (await import('@/modules/showcase')).onOfferChanged],
   'departure cancelled': [async () => (await import('@/modules/bookings')).onDepartureCancelled, messages('departure cancelled')],
   'guide assigned': [messages('guide assigned')],
   'departure completed': [],

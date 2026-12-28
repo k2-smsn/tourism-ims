@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
+import { announce } from '@/modules/events';
 import { change, database, type Queries } from '@/platform/database';
 import { readChoice, readEmail, readLines, readMoney, readPhone, readText, readWhole } from '@/platform/input';
 
@@ -92,5 +93,6 @@ export async function changeSetting(actor: Actor, input: { key: unknown; value: 
       before: { value: before },
       after: { value },
     });
+    await announce(tx, actor, 'offer changed', {});
   });
 }

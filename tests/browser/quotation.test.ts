@@ -1,5 +1,5 @@
 import type { Role } from '../../src/modules/access/roles';
-import { expect, hold, query, replay, signInAs, test } from './world';
+import { expect, forgetShowcase, hold, query, replay, signInAs, test } from './world';
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -9,6 +9,7 @@ async function addService(): Promise<number> {
      VALUES ($1, 'on_request', 'Asia', 'sea', 'Yours', 'Say what you want', 5, 30, true) RETURNING id`,
     [`Private days ${crypto.randomUUID()}`],
   );
+  await forgetShowcase();
   return Number(service?.id);
 }
 

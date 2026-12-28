@@ -5,6 +5,12 @@ export const sitePort = 3100;
 export const postgresPort = 54332;
 export const site = `http://localhost:${sitePort}`;
 
+// A second copy of the app, whose database falls asleep when a test asks for it.
+export const sleepySite = 'http://localhost:3101';
+export const sleeperPort = 54333;
+export const sleeperControl = 'http://localhost:54334';
+export const WAKE_TAKES = 6_000;
+
 export const environment = {
   DATABASE_URL: addressOf(postgresPort, 'browser'),
   SITE_URL: site,

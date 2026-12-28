@@ -9,6 +9,7 @@ export interface FakeAws {
   // The services that refuse everything at the moment.
   down: Set<'s3' | 'ses' | 'ssm'>;
   asked: string[];
+  settings: Record<string, string>;
   stop(): Promise<void>;
 }
 
@@ -19,7 +20,7 @@ async function bodyOf(request: IncomingMessage): Promise<Buffer> {
 }
 
 export async function startFakeAws(): Promise<FakeAws> {
-  const fake = { files: new Map(), mails: [], secrets: new Map(), down: new Set(), asked: [] } as Omit<FakeAws, 'stop'>;
+  const fake = { files: new Map(), mails: [], secrets: new Map(), down: new Set(), asked: [] } as unknown as Omit<FakeAws, 'stop' | 'settings'>;
   const server = createServer(async (request, response) => {
     const body = await bodyOf(request);
     const path = (request.url ?? '').replace(/\?.*/, '');
@@ -54,15 +55,15 @@ export async function startFakeAws(): Promise<FakeAws> {
     return answer(200, file, 'application/octet-stream');
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  // These settings of the libraries send every request here, and the keys open nothing anywhere else.
-  Object.assign(process.env, {
-    AWS_ENDPOINT_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    AWS_REGION: 'ap-southeast-2',
-    AWS_ACCESS_KEY_ID: 'made-up',
-    AWS_SECRET_ACCESS_KEY: 'made-up',
-    AWS_MAX_ATTEMPTS: '1',
-  });
   return Object.assign(fake, {
+    // These settings of the libraries send every request here, and the keys open nothing anywhere else.
+    settings: {
+      AWS_ENDPOINT_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      AWS_REGION: 'ap-southeast-2',
+      AWS_ACCESS_KEY_ID: 'made-up',
+      AWS_SECRET_ACCESS_KEY: 'made-up',
+      AWS_MAX_ATTEMPTS: '1',
+    },
     async stop() {
       server.closeAllConnections();
       await new Promise((done) => server.close(done));

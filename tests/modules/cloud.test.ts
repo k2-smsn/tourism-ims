@@ -10,6 +10,7 @@ import { startFakeAws, type FakeAws } from '../support/fake-aws';
 let aws: FakeAws;
 beforeAll(async () => {
   aws = await startFakeAws();
+  Object.assign(process.env, aws.settings);
 });
 afterAll(() => aws.stop());
 afterEach(() => {

@@ -1,0 +1,117 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addressOf, appRole } from '../../tools/postgres';
+import { pack } from '../../tools/pack';
+import { startFakeAws, type FakeAws } from '../support/fake-aws';
+import { startFakeCloudFront } from '../support/fake-cloudfront';
+import { postgresPort } from './settings';
+import { addPerson, expect, PASSWORD, query, test } from './world';
+
+// Runs exactly what AWS gets, in a folder outside the repository, with only the settings that it has there.
+const PORT = 3103;
+const website = 'http://localhost:3102';
+const NAME = '/tourism-aws/front-door';
+const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
+
+test.describe.configure({ mode: 'serial' });
+test.use({ baseURL: website });
+
+let folder = '';
+let aws: FakeAws;
+let app: ChildProcess | undefined;
+let front: { stop(): void } | undefined;
+let settings: NodeJS.ProcessEnv;
+let log = '';
+
+test.beforeAll(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'islaya-package-'));
+  await pack(folder);
+  aws = await startFakeAws();
+  aws.secrets.set(NAME, 'a-secret');
+  settings = {
+    SystemRoot: process.env.SystemRoot,
+    ...aws.settings,
+    DATABASE_URL: addressOf(postgresPort, 'browser', appRole),
+    SITE_URL: website,
+    FILE_BUCKET: 'private-files',
+    MAIL_FROM: 'Islaya <hello@islaya.example>',
+    FRONT_DOOR_SECRET_NAME: NAME,
+    VISITOR_ADDRESS_HEADER: 'x-visitor-address',
+    NODE_ENV: 'production',
+  };
+  app = spawn(process.execPath, ['server.js'], { cwd: join(folder, 'web'), env: { ...settings, PORT: String(PORT), HOSTNAME: '127.0.0.1' } });
+  for (const stream of [app.stdout, app.stderr]) stream?.on('data', (text) => (log += text));
+  front = await startFakeCloudFront({ port: 3102, app: PORT, files: join(folder, 'static'), secret: 'a-secret' });
+  await expect(async () => expect((await fetch(`${website}/sign-in`)).status).toBe(200)).toPass({ timeout: 15_000 });
+});
+
+test.afterAll(async () => {
+  front?.stop();
+  if (app) {
+    const ended = new Promise((done) => app?.on('exit', done));
+    app.kill();
+    await ended;
+  }
+  await aws?.stop();
+  await rm(folder, { recursive: true, force: true });
+});
+
+test('the package holds no settings, no notes and nothing for one kind of computer', async () => {
+  expect((await readdir(folder)).sort()).toEqual(['jobs', 'static', 'web']);
+  expect((await readdir(join(folder, 'web'))).sort()).toEqual(['.next', 'node_modules', 'package.json', 'run.sh', 'server.js']);
+  expect(await readdir(join(folder, 'jobs'))).toEqual(['index.cjs']);
+  const everything = await readdir(folder, { recursive: true });
+  const links = await readdir(folder, { recursive: true, withFileTypes: true });
+  expect(links.filter((entry) => entry.isSymbolicLink()).map(({ name }) => name)).toEqual([]);
+  expect(everything.filter((name) => /\.(node|dll|exe|env|md|tfvars|tfstate)$|\.env/i.test(name))).toEqual([]);
+  expect(await readFile(join(folder, 'web', 'run.sh'), 'utf8')).not.toContain('\r');
+});
+
+test('the address of the app itself is closed, whatever is asked', async () => {
+  for (const path of ['/', '/trips', '/sign-in', '/ready', '/files/documents/1', '/_next/image?url=%2Ficon.svg&w=64&q=75']) {
+    const answer = await fetch(`http://127.0.0.1:${PORT}${path}`, { headers: { 'x-visitor-address': '198.51.100.1', 'x-front-door': 'a-guess' } });
+    expect(answer.status, path).toBe(403);
+  }
+  expect((await fetch(`http://127.0.0.1:${PORT}/sign-in`, { method: 'POST', body: 'x' })).status).toBe(403);
+});
+
+test('a customer signs in, books and sends a photo of the payment', async ({ page }) => {
+  await page.goto('/trips');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(aws.files.has('/private-files/showcase.json')).toBe(true);
+
+  const customer = await addPerson('customer', 'Nina Valdez');
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(customer.email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My trips' })).toBeVisible();
+  const [entry] = await query<{ address: string }>('SELECT address FROM audit_entries WHERE account_id = $1 ORDER BY id DESC LIMIT 1', [customer.id]);
+  expect(entry?.address).toBe('203.0.113.7');
+
+  const [trip] = await query<{ id: string }>("SELECT id FROM services WHERE kind = 'any_date' AND published ORDER BY id LIMIT 1");
+  await page.goto(`/trips/${trip?.id}/book`);
+  await page.getByLabel('First day').fill(new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10));
+  await page.getByRole('button', { name: 'Keep these seats' }).click();
+  await expect(page).toHaveURL(/\/my-trips\/\d+/);
+  const before = aws.files.size;
+  await page.getByRole('button', { name: 'Send a payment' }).click();
+  await page.getByLabel('Reference number').fill(`REF ${customer.id}`);
+  await page.getByLabel('Photo or PDF of the receipt').setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: PHOTO });
+  await page.getByRole('button', { name: 'Send the receipt' }).click();
+  await expect.poll(() => aws.files.size).toBe(before + 1);
+  expect([...aws.files.values()].some((file) => file.equals(PHOTO))).toBe(true);
+  expect(log).not.toMatch(/Error/);
+});
+
+test('the timer runs the jobs from their own package', async () => {
+  const program = 'import(process.argv[1]).then(({ default: jobs }) => jobs.handler()).then(() => process.exit(0), (error) => { console.error(error); process.exit(1); })';
+  const { pathToFileURL } = await import('node:url');
+  const child = spawn(process.execPath, ['-e', program, pathToFileURL(join(folder, 'jobs', 'index.cjs')).href], { cwd: folder, env: settings });
+  let said = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => (said += text));
+  expect(await new Promise((done) => child.on('exit', done)), said).toBe(0);
+  expect(JSON.parse(said.trim().split('\n').at(-1) ?? '')).toMatchObject({ 'renew the public pages': expect.any(Number), 'send waiting mails': expect.any(Number) });
+});

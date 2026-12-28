@@ -17,6 +17,7 @@
     "test:checks": "tsx tools/remove-checks.ts",
     "examples": "tsx tools/example-data.ts",
     "db:prepare": "tsx tools/prepare-database.ts",
+    "pack": "tsx tools/pack.ts",
     "jobs": "tsx tools/run-jobs.ts",
     "admin:invite": "tsx tools/invite-admin.ts"
   },

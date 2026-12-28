@@ -1,2 +1,6 @@
 profile     = "your-aws-profile"
 alert_email = "you@islaya.example"
+mail_from   = "hello@islaya.example"
+
+# The first run shows the address of the website. Put it here and run it again.
+# site_url  = "https://example.cloudfront.net"

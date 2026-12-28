@@ -15,7 +15,7 @@ const modules = { group: ['@/modules/*'], message: 'This layer knows no business
 const refuse = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
 
 const rules = [
-  { ignores: ['.*/', 'node_modules/', 'next-env.d.ts', 'test-results/', 'playwright-report/'] },
+  { ignores: ['.*/', 'node_modules/', 'infra/', 'next-env.d.ts', 'test-results/', 'playwright-report/'] },
   ...next,
   ...typescript,
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },

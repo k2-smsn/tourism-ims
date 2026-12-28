@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseSettings } from '@/platform/database-address';
@@ -5,6 +8,7 @@ import { SECRET_HEADER } from '@/platform/front-door';
 import { sendMail } from '@/platform/mail';
 import { storage } from '@/platform/storage';
 import { proxy } from '@/proxy';
+import { uploadStatic } from '../../tools/upload-static';
 import { startFakeAws, type FakeAws } from '../support/fake-aws';
 
 let aws: FakeAws;
@@ -63,7 +67,9 @@ it('an email goes to one person, as plain text, from the sender of the agency', 
     },
   ]);
   aws.down.add('ses');
-  await expect(sendMail({ to: 'lia@islaya.example', subject: 'Hello', text: 'Hello' })).rejects.toThrow(/Denied/);
+  await expect(sendMail({ to: 'lia@islaya.example', subject: 'Hello', text: 'Hello' })).rejects.toThrow(
+    'The mail service did not take the email. Its reason was AccessDeniedException.',
+  );
 });
 
 describe('signing in to the database', () => {
@@ -123,4 +129,15 @@ it('the timer hears of a job that failed, after the others ran', async () => {
   await expect(handler()).rejects.toThrow(/At least one job failed/);
   expect(logged[0]?.mock.calls.at(-1)?.[0]).toContain('"renew the public pages":"failed","send waiting mails":0');
   vi.restoreAllMocks();
+});
+
+it('static files are uploaded with their types under their addresses', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'islaya-static-'));
+  await mkdir(join(folder, '_next', 'static', 'chunks'), { recursive: true });
+  await writeFile(join(folder, '_next', 'static', 'chunks', 'page.js'), 'let a;');
+  expect(await uploadStatic(folder, 'static-files')).toBe(1);
+  expect(aws.files.get('/static-files/_next/static/chunks/page.js')?.toString()).toBe('let a;');
+  await writeFile(join(folder, 'notes.md'), 'private');
+  await expect(uploadStatic(folder, 'static-files')).rejects.toThrow(/Which type is notes.md/);
+  await rm(folder, { recursive: true });
 });

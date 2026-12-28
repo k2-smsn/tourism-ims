@@ -37,7 +37,7 @@ export async function pack(folder: string): Promise<void> {
   });
 }
 
-if (process.argv[1] && import.meta.filename === (await import('node:path')).resolve(process.argv[1])) {
+if (process.argv[1]?.replaceAll('\\', '/').endsWith('tools/pack.ts')) {
   const folder = join('.local', 'package');
   await pack(folder);
   console.log(`Packed ${(await readdir(folder)).join(', ')} into ${folder}.`);

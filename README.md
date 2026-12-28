@@ -49,7 +49,7 @@ Emails are not sent on a local machine. They are written to `.local/mail`.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the database and the app |
-| `npm run jobs` | Runs what belongs to the clock once: unpaid trips, reminders, waiting emails, old visits, old travel documents |
+| `npm run jobs` | Runs what belongs to the clock once: unpaid trips, reminders, public pages, waiting emails, old visits, old travel documents |
 | `npm run typecheck`, `npm run lint` | Check the types and the borders between the parts |
 | `npm test` | Tests every rule against a real PostgreSQL |
 | `npm run build`, then `npm run test:browser` | Tests the built app in a browser |
@@ -57,6 +57,19 @@ Emails are not sent on a local machine. They are written to `.local/mail`.
 
 GitHub runs the types, the lint, the tests of the rules and the browser tests for every push to `main` and every pull
 request. See `.github/workflows/checks.yml`.
+
+## Put it on AWS
+
+The files in `infra/terraform` describe everything. They need a profile of the AWS CLI and a file `terraform.tfvars` like the
+example next to it. What it is made of, and why, is in [docs/architecture.md](docs/architecture.md#on-aws).
+
+1. `npm run build`, then `npm run pack` puts together what AWS runs.
+2. `terraform apply` in `infra/terraform`. The first run shows the address of the website, which goes into
+   `terraform.tfvars` for a second run.
+3. `npm run upload:static -- <bucket>` uploads scripts, styles and fonts.
+4. `npm run db:prepare` makes the database and applies new changes. It needs the settings for AWS in `.env.example`.
+
+For a new version, repeat steps 1 and 4, then 3, and then 2, so nothing new is asked for before it is there.
 
 ## Read more
 

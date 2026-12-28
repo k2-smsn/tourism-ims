@@ -25,3 +25,20 @@ variable "monthly_budget" {
   type        = number
   default     = 10
 }
+
+variable "site_url" {
+  description = "The address of the website without a slash at the end. Links in emails start with it."
+  type        = string
+  default     = "https://not-known-yet.invalid"
+}
+
+variable "mail_from" {
+  description = "The address that emails come from. AWS asks it for a confirmation."
+  type        = string
+}
+
+variable "web_adapter_version" {
+  description = "The version of the Lambda web adapter of AWS."
+  type        = number
+  default     = 30
+}

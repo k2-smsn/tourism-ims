@@ -13,6 +13,7 @@ up.
 | App | Next.js (App Router), React, TypeScript strict |
 | Database | PostgreSQL 17, with Drizzle for queries and plain SQL files for changes to the tables |
 | Sign-in | Sessions stored in PostgreSQL |
+| AWS | CloudFront, Lambda, Aurora PostgreSQL Serverless, S3, SES and EventBridge Scheduler, described in Terraform |
 | Tests | Vitest for module rules, Playwright for the browser |
 
 ## How the parts stay apart
@@ -66,3 +67,22 @@ The design puts the trip first and keeps controls quiet until they are needed.
 5. **For everybody.** Keyboard, screen reader, large text, light and dark, and less motion for people who ask for it.
 
 The mark of Islaya is the **readiness ring**: six parts that close as a trip gets ready.
+
+## On AWS
+
+```
+visitor ── CloudFront ─┬─ /_next/static/*   private bucket with static files
+                       └─ everything else   Lambda with the Next.js server ─┬─ Aurora PostgreSQL, asleep when unused
+timer, twice a day ───────────────────────  Lambda with the jobs ───────────┼─ private bucket with documents and photos
+                                                                            └─ SES for emails
+```
+
+- **Nothing costs money by the hour while nobody is here.** The database sleeps after five minutes, and there is no private
+  network, load balancer or server that is always on.
+- **The address of the function is public, and answers nobody.** CloudFront cannot sign the forms that a browser sends. It
+  adds a secret to every request instead, and the app refuses a request without it.
+- **The app has no password.** It signs in to the database with a token of its role that is valid for minutes. The
+  role in the database owns nothing: `db/rights.sql` lists what it may do, and the tests run with the same rights.
+- **Deleted documents are gone.** The bucket keeps no older versions.
+- **The same code runs everywhere.** Settings of the environment choose between a folder and S3, a folder and SES, and a password
+  and a token. `.env.example` explains each one.

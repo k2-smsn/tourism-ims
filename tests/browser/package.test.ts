@@ -77,6 +77,18 @@ test('the address of the app itself is closed, whatever is asked', async () => {
   expect((await fetch(`http://127.0.0.1:${PORT}/sign-in`, { method: 'POST', body: 'x' })).status).toBe(403);
 });
 
+test('a visitor cannot make up an address or the name of the website', async ({ page }) => {
+  const customer = await addPerson('customer');
+  await page.setExtraHTTPHeaders({ 'x-visitor-address': '198.51.100.1', 'x-forwarded-host': 'elsewhere.example' });
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(customer.email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My trips' })).toBeVisible();
+  await expect(page).toHaveURL(`${website}/my-trips`);
+  expect(await query('SELECT address FROM audit_entries WHERE account_id = $1', [customer.id])).toEqual([{ address: '203.0.113.7' }]);
+});
+
 test('a customer signs in, books and sends a photo of the payment', async ({ page }) => {
   await page.goto('/trips');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

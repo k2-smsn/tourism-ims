@@ -1,10 +1,11 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 import { site } from './tests/browser/settings';
 
 export default defineConfig({
   testDir: 'tests/browser',
   fullyParallel: true,
-  workers: 4,
+  workers: Math.min(4, availableParallelism()),
   reporter: 'line',
   use: { baseURL: site, trace: 'retain-on-failure' },
   projects: [

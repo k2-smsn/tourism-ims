@@ -49,11 +49,14 @@ Emails are not sent on a local machine. They are written to `.local/mail`.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the database and the app |
-| `npm run jobs` | Runs what belongs to the clock once: unpaid trips, reminders, waiting emails, old visits |
+| `npm run jobs` | Runs what belongs to the clock once: unpaid trips, reminders, waiting emails, old visits, old travel documents |
 | `npm run typecheck`, `npm run lint` | Check the types and the borders between the parts |
 | `npm test` | Tests every rule against a real PostgreSQL |
 | `npm run build`, then `npm run test:browser` | Tests the built app in a browser |
 | `npm run test:checks -- <module>` | Takes each check of a module out, one at a time, and proves that a test notices. It needs `npm run test:server` in another window |
+
+GitHub runs the types, the lint, the tests of the rules and the browser tests for every push to `main` and every pull
+request. See `.github/workflows/checks.yml`.
 
 ## Read more
 

@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
@@ -9,7 +10,7 @@ export default defineConfig({
     globalSetup: ['tests/support/server.ts'],
     setupFiles: ['tests/support/own-database.ts'],
     pool: 'forks',
-    maxWorkers: 5,
+    maxWorkers: Math.min(5, availableParallelism()),
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },

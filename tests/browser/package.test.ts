@@ -28,6 +28,8 @@ let sleeper: Awaited<ReturnType<typeof startSleeper>> | undefined;
 let log = '';
 
 test.beforeAll(async () => {
+  // Thousands of files are copied, which takes a slow computer more than the usual half minute.
+  test.setTimeout(120_000);
   folder = await mkdtemp(join(tmpdir(), 'islaya-package-'));
   await pack(folder);
   aws = await startFakeAws();
@@ -153,6 +155,8 @@ async function callHandler(file: string, env: NodeJS.ProcessEnv): Promise<string
 }
 
 test('the timer lets the example data start over from its own package', async () => {
+  // A whole database is made, with the passwords of eleven people.
+  test.setTimeout(120_000);
   const name = 'packed_examples';
   const server = addressOf(postgresPort, 'postgres');
   await withClient(server, async (client) => {

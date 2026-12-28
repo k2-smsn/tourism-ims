@@ -12,6 +12,8 @@ export const packedSite = 'http://localhost:3102';
 export const sleeperPort = 54333;
 export const sleeperControl = 'http://localhost:54334';
 export const WAKE_TAKES = 6_000;
+// Its files are its own, because other tests remove the saved copy of the public pages, and making a new one wakes the database.
+export const sleepyFiles = resolve('.local/browser-files-sleepy');
 
 export const environment = {
   DATABASE_URL: addressOf(postgresPort, 'browser'),

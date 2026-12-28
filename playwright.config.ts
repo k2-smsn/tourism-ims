@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: 'tests/browser',
   fullyParallel: true,
   workers: Math.min(4, availableParallelism()),
-  reporter: 'line',
+  // On GitHub, a failed test is also shown next to the change.
+  reporter: process.env.CI ? [['line'], ['github']] : 'line',
   use: { baseURL: site, trace: 'retain-on-failure' },
   projects: [
     { name: 'computer', use: { ...devices['Desktop Chrome'] } },

@@ -6,12 +6,12 @@ import { addressOf, appRole } from '../../tools/postgres';
 import { pack } from '../../tools/pack';
 import { startFakeAws, type FakeAws } from '../support/fake-aws';
 import { startFakeCloudFront } from '../support/fake-cloudfront';
-import { postgresPort } from './settings';
-import { addPerson, expect, PASSWORD, query, test } from './world';
+import { startSleeper } from '../support/sleeper';
+import { packedSite as website, postgresPort, WAKE_TAKES } from './settings';
+import { addPerson, expect, PASSWORD, query, signIn, test } from './world';
 
 // Runs exactly what AWS gets, in a folder outside the repository, with only the settings that it has there.
 const PORT = 3103;
-const website = 'http://localhost:3102';
 const NAME = '/tourism-aws/front-door';
 const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 
@@ -23,17 +23,19 @@ let aws: FakeAws;
 let app: ChildProcess | undefined;
 let front: { stop(): void } | undefined;
 let settings: NodeJS.ProcessEnv;
+let sleeper: Awaited<ReturnType<typeof startSleeper>> | undefined;
 let log = '';
 
 test.beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), 'islaya-package-'));
   await pack(folder);
   aws = await startFakeAws();
+  sleeper = await startSleeper({ port: 0, database: postgresPort, wakeTakes: WAKE_TAKES });
   aws.secrets.set(NAME, 'a-secret');
   settings = {
     SystemRoot: process.env.SystemRoot,
     ...aws.settings,
-    DATABASE_URL: addressOf(postgresPort, 'browser', appRole),
+    DATABASE_URL: addressOf(sleeper.port, 'browser', appRole),
     SITE_URL: website,
     FILE_BUCKET: 'private-files',
     MAIL_FROM: 'Islaya <hello@islaya.example>',
@@ -41,10 +43,14 @@ test.beforeAll(async () => {
     VISITOR_ADDRESS_HEADER: 'x-visitor-address',
     NODE_ENV: 'production',
   };
-  app = spawn(process.execPath, ['server.js'], { cwd: join(folder, 'web'), env: { ...settings, PORT: String(PORT), HOSTNAME: '127.0.0.1' } });
+  // The same name as in the script that AWS starts, because the app compares addresses with it.
+  const HOSTNAME = (await readFile(join(folder, 'web', 'run.sh'), 'utf8')).match(/HOSTNAME=(\S+)/)?.[1] ?? '';
+  app = spawn(process.execPath, ['server.js'], { cwd: join(folder, 'web'), env: { ...settings, PORT: String(PORT), HOSTNAME } });
   for (const stream of [app.stdout, app.stderr]) stream?.on('data', (text) => (log += text));
   front = await startFakeCloudFront({ port: 3102, app: PORT, files: join(folder, 'static'), secret: 'a-secret' });
   await expect(async () => expect((await fetch(`${website}/sign-in`)).status).toBe(200)).toPass({ timeout: 15_000 });
+  // The first request wakes the database, so the other tests do not wait for it.
+  expect((await fetch(`${website}/ready`)).status).toBe(204);
 });
 
 test.afterAll(async () => {
@@ -54,6 +60,7 @@ test.afterAll(async () => {
     app.kill();
     await ended;
   }
+  await sleeper?.stop();
   await aws?.stop();
   await rm(folder, { recursive: true, force: true });
 });
@@ -87,6 +94,21 @@ test('a visitor cannot make up an address or the name of the website', async ({ 
   await expect(page.getByRole('heading', { level: 1, name: 'My trips' })).toBeVisible();
   await expect(page).toHaveURL(`${website}/my-trips`);
   expect(await query('SELECT address FROM audit_entries WHERE account_id = $1', [customer.id])).toEqual([{ address: '203.0.113.7' }]);
+});
+
+test('the waiting page stands in behind the front door as well', async ({ page, context }) => {
+  // This page has no address of its own, so the app has to show another one in its place.
+  expect((await page.goto('/waking'))?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'There is nothing here' })).toBeVisible();
+
+  const customer = await signIn(context, await addPerson('customer', 'Lia Santos'));
+  sleeper?.sleep();
+  const answer = await page.goto('/account');
+  expect(answer?.status()).toBe(503);
+  expect(answer?.headers()['content-type']).toContain('text/html');
+  await expect(page.getByRole('heading', { name: 'Getting things ready' })).toBeVisible();
+  await expect(page.getByText(customer.email).first()).toBeVisible({ timeout: WAKE_TAKES + 6_000 });
+  await expect(page).toHaveURL(`${website}/account`);
 });
 
 test('a customer signs in, books and sends a photo of the payment', async ({ page }) => {

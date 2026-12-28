@@ -7,6 +7,8 @@ export const site = `http://localhost:${sitePort}`;
 
 // A second copy of the app, whose database falls asleep when a test asks for it.
 export const sleepySite = 'http://localhost:3101';
+// The packed app, whose database can fall asleep as well.
+export const packedSite = 'http://localhost:3102';
 export const sleeperPort = 54333;
 export const sleeperControl = 'http://localhost:54334';
 export const WAKE_TAKES = 6_000;

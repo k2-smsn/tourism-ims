@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 // Runs in the shell that the web adapter for Lambda starts. The adapter passes every request on to this port.
 const START = `#!/bin/bash
-export HOSTNAME=127.0.0.1 PORT="\${AWS_LWA_PORT:-8080}"
+export HOSTNAME=0.0.0.0 PORT="\${AWS_LWA_PORT:-8080}"
 exec node server.js
 `;
 

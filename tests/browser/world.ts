@@ -5,7 +5,7 @@ import type { Client, QueryResultRow } from 'pg';
 import { withClient } from '../../tools/postgres';
 import type { Role } from '../../src/modules/access/roles';
 import { hashOf, newCode } from '../../src/modules/identity/codes';
-import { environment, PASSWORD, site, sleepySite } from './settings';
+import { environment, packedSite, PASSWORD, site, sleepySite } from './settings';
 
 export { PASSWORD, site };
 // The hash of the password above, so the tests do not compute it for every person.
@@ -90,8 +90,8 @@ export const test = base.extend<{ quietPage: void }>({
       const problems: string[] = [];
       page.on('pageerror', (error) => problems.push(error.message));
       page.on('console', (message) => {
-        // The waiting page answers with 503 on purpose, and only on the site whose database falls asleep.
-        const expected = message.location().url.startsWith(sleepySite) ? /status of (404|503)/ : /status of 404/;
+        // The waiting page answers with 503 on purpose, and only on the sites whose database falls asleep.
+        const expected = [sleepySite, packedSite].some((address) => message.location().url.startsWith(address)) ? /status of (404|503)/ : /status of 404/;
         if (message.type() === 'error' && !expected.test(message.text())) problems.push(message.text());
       });
       await use();

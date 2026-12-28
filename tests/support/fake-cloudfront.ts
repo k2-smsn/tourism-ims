@@ -23,12 +23,16 @@ export async function startFakeCloudFront({ port, app, files, secret }: { port: 
       ...Object.fromEntries(Object.entries(passedOn).map(([name, { value }]) => [name, value])),
       host: 'abc.lambda-url.ap-southeast-2.on.aws',
       'x-front-door': secret,
+      // Lambda adds these, and the app behind it then believes that it is asked over https.
+      'x-forwarded-proto': 'https',
+      'x-forwarded-port': '443',
+      'x-forwarded-for': '203.0.113.7',
     };
     const inside = ask({ host: '127.0.0.1', port: app, path: request.url, method: request.method, headers }, (answer) => {
       response.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(response);
     });
-    inside.on('error', () => response.writeHead(502).end());
+    inside.on('error', () => (response.headersSent ? response.destroy() : response.writeHead(502).end()));
     request.pipe(inside);
   });
   await new Promise<void>((done) => server.listen(port, 'localhost', done));

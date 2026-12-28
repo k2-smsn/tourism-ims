@@ -24,8 +24,8 @@ const note = (tx: Change, who: Person, invoice: Pick<Invoice, 'id' | 'title'>, a
   record(tx, who, { action, subject: 'Invoices', subjectId: invoice.id, summary: `${invoice.title}: ${detail}` });
 
 // The day for the rest of the money. It never lies before the day of the first payment.
-async function balanceDay(startsOn: Day, firstDueOn: Day): Promise<Day> {
-  const day = addDays(startsOn, -(await readSettings()).balanceDueDays);
+async function balanceDay(tx: Change, startsOn: Day, firstDueOn: Day): Promise<Day> {
+  const day = addDays(startsOn, -(await readSettings(tx)).balanceDueDays);
   return day > firstDueOn ? day : firstDueOn;
 }
 
@@ -35,7 +35,7 @@ export async function openInvoice(
   input: { customerId: number; title: string; label: string; amount: Centavos; downPaymentPercent: number; firstDueOn: Day; startsOn: Day },
 ): Promise<number> {
   const { customerId, title, label, amount, downPaymentPercent, firstDueOn, startsOn } = input;
-  const balanceDueOn = await balanceDay(startsOn, firstDueOn);
+  const balanceDueOn = await balanceDay(tx, startsOn, firstDueOn);
   // A trip too close for a second payment is paid in full at once.
   const downPayment = balanceDueOn === firstDueOn ? amount : shareOf(amount, downPaymentPercent);
   const [invoice] = await tx.insert(invoices).values({ customerId, title, downPayment, firstDueOn, balanceDueOn }).returning();
@@ -115,7 +115,7 @@ export async function moveInvoice(tx: Change, input: { invoiceId: number; title:
   const first = firstDueOn > today() ? firstDueOn : today();
   await tx
     .update(invoices)
-    .set({ title: input.title, balanceDueOn: await balanceDay(input.startsOn, first) })
+    .set({ title: input.title, balanceDueOn: await balanceDay(tx, input.startsOn, first) })
     .where(eq(invoices.id, input.invoiceId));
 }
 

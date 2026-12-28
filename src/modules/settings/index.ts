@@ -55,9 +55,9 @@ async function written(from: Queries): Promise<Record<Key, string>> {
   ) as Record<Key, string>;
 }
 
-// The current values. Nothing here is private, so everybody can read them.
-export async function readSettings(): Promise<Settings> {
-  const values = await written(database());
+// The current values. Nothing here is private, so everybody can read them. A change reads them through its own connection.
+export async function readSettings(from: Queries = database()): Promise<Settings> {
+  const values = await written(from);
   return Object.fromEntries(keys.map((key) => [key, SETTINGS[key].read(values[key])])) as Settings;
 }
 

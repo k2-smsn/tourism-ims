@@ -4,7 +4,7 @@ import { theSystem } from '@/modules/audit';
 import * as billing from '@/modules/billing';
 import {
   addCharge, addFee, balanceOf, balancesOf, cancelInvoice, dropPayment, expectPayment, findInvoice, findOwnInvoice, listInvoices,
-  lockInvoice, moveInvoice, openInvoice, releaseRefund, settle,
+  moveInvoice, openInvoice, releaseRefund, settle,
 } from '@/modules/billing';
 import { addDays, today } from '@/platform/clock';
 import { change, database } from '@/platform/database';
@@ -184,13 +184,15 @@ describe('money that goes back', () => {
   it('waits for a change of the invoice that is already going on', async () => {
     const accounting = await accountant();
     const { invoiceId, refundId } = await overpaid();
-    let finished = false;
-    await change(async (tx) => {
-      await lockInvoice(tx, invoiceId);
-      void releaseRefund(accounting, { refundId, reference: 'BANK 3' }).then(() => (finished = true));
-      await new Promise((done) => setTimeout(done, 100));
-      expect(finished).toBe(false);
+    const start = performance.now();
+    let took = 0;
+    await whileChanging(sql`SELECT 1 FROM invoices WHERE id = ${invoiceId} FOR UPDATE`, async () => {
+      await releaseRefund(accounting, { refundId, reference: 'BANK 3' });
+      took = performance.now() - start;
     });
+    // The other change holds the invoice for 150 milliseconds.
+    expect(took).toBeGreaterThan(145);
+    expect(await balance(invoiceId)).toMatchObject({ refunding: 0 });
   });
 
   it('follows the share when an invoice is cancelled', async () => {

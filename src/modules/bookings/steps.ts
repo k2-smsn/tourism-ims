@@ -49,7 +49,7 @@ export async function createBooking(tx: Change, who: Person, input: NewBooking):
     throw new Refusal(`${MOST_UNPAID} bookings are still waiting for their first payment. Pay or cancel one of them first.`);
   }
   const { startsOn, endsOn } = await placeOf(tx, service, input);
-  const heldUntil = hoursFromNow((await readSettings()).holdHours);
+  const heldUntil = hoursFromNow((await readSettings(tx)).holdHours);
   const invoiceId = await openInvoice(tx, who, {
     customerId: customer.id,
     title: titleOf(service, startsOn, people),
@@ -182,7 +182,7 @@ export async function move(
     .set({ departureId, startsOn: place.startsOn, endsOn: place.endsOn, movedFrom: booking.startsOn })
     .where(eq(bookings.id, booking.id));
   await moveInvoice(tx, { invoiceId: booking.invoiceId, title: titleOf(service, place.startsOn, booking.people), startsOn: place.startsOn });
-  if (withFee) await addFee(tx, who, { invoiceId: booking.invoiceId, label: 'Moving the trip', amount: (await readSettings()).rescheduleFee });
+  if (withFee) await addFee(tx, who, { invoiceId: booking.invoiceId, label: 'Moving the trip', amount: (await readSettings(tx)).rescheduleFee });
   record(tx, who, {
     action: 'Move booking',
     subject: 'Bookings',

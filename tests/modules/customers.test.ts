@@ -139,12 +139,10 @@ describe('customers', () => {
     expect((await customersByIds(database(), [])).size).toBe(0);
     expect(await customerIdsNamed(database(), customer.name)).toContain(customer.customerId);
     expect(await refusalOf(() => change((tx) => lockCustomer(tx, 999_999)))).toMatch(/does not exist/);
-    let waited = false;
-    await change(async (tx) => {
-      await lockCustomer(tx, customer.customerId);
-      void change((other) => lockCustomer(other, customer.customerId)).then(() => (waited = true));
-      await new Promise((done) => setTimeout(done, 100));
-      expect(waited).toBe(false);
+    let name = '';
+    await whileChanging(sql`UPDATE customers SET name = 'Corrected Name' WHERE id = ${customer.customerId}`, async () => {
+      name = (await change((tx) => lockCustomer(tx, customer.customerId))).name;
     });
+    expect(name).toBe('Corrected Name');
   });
 });

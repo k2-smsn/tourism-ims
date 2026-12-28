@@ -1,12 +1,14 @@
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sql, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { permissionsOf, ROLES, type Actor, type Role } from '@/modules/access';
 import { hashPassword } from '@/modules/identity/passwords';
 import { clock } from '@/platform/clock';
-import { change, database } from '@/platform/database';
+import { database } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import type { Mail } from '@/platform/mail';
+import { withClient } from '../../tools/postgres';
 
 // DATABASE
 
@@ -78,13 +80,15 @@ export async function refusalOf(work: () => Promise<unknown>): Promise<string> {
 // Runs some work while somebody else is in the middle of a change. The work has to wait for the change, and then decide
 // with what it finds afterwards. Without a lock it decides too early, every time.
 export async function whileChanging<Result>(statement: SQL, work: () => Promise<Result>): Promise<Outcome<Result>['refusal']> {
-  let started: Promise<PromiseSettledResult<Result>[]> | undefined;
-  await change(async (tx) => {
-    await tx.execute(statement);
-    started = Promise.allSettled([work()]);
+  const answered = await withClient(process.env.DATABASE_URL ?? '', async (somebody) => {
+    const { sql: text, params } = new PgDialect().sqlToQuery(statement);
+    await somebody.query('BEGIN');
+    await somebody.query(text, params);
+    const started = Promise.allSettled([work()]);
     await new Promise((done) => setTimeout(done, 150));
+    await somebody.query('COMMIT');
+    return (await started)[0];
   });
-  const [answered] = (await started) ?? [];
   if (answered?.status !== 'rejected') return null;
   if (answered.reason instanceof Refusal) return answered.reason.message;
   throw answered.reason;

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
@@ -27,7 +28,12 @@ function connection() {
   return kept.islayaDatabase;
 }
 
+// A change holds one connection. If it asked for a second one, enough changes at the same moment would hold all of them
+// and wait for each other for ever.
+const changing = new AsyncLocalStorage<true>();
+
 export function database(): Queries {
+  if (changing.getStore()) throw new Error('This runs inside a change, so it has to use the connection of that change.');
   return connection();
 }
 
@@ -73,8 +79,9 @@ export async function change<Result>(work: (tx: Change) => Promise<Result>): Pro
 }
 
 async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (() => Promise<unknown>)[]): Promise<Result> {
+  if (changing.getStore()) throw new Error('A change cannot start inside another one.');
   try {
-    return await connection().transaction(async (transaction) => {
+    return await changing.run(true, () => connection().transaction(async (transaction) => {
       const lastSteps: (() => Promise<void>)[] = [];
       const tx: Change = Object.assign(transaction, {
         beforeSaving: (step: () => Promise<void>) => void lastSteps.push(step),
@@ -83,7 +90,7 @@ async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (
       const result = await work(tx);
       for (const step of lastSteps) await step();
       return result;
-    });
+    }));
   } catch (error) {
     if (postgresCode(error) === DEADLOCK) {
       throw new Refusal('Someone else changed this at the same moment. Please try again.');

@@ -42,3 +42,31 @@ variable "web_adapter_version" {
   type        = number
   default     = 30
 }
+
+variable "examples_start_over" {
+  description = "Replaces everything in the database and all files with example data every hour. Only for a website where people try the system."
+  type        = bool
+  default     = false
+}
+
+variable "testers_password" {
+  description = "The password of every example person except the administrator."
+  type        = string
+  default     = null
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "administrator_password" {
+  description = "The password of the example administrator."
+  type        = string
+  default     = null
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "passwords_version" {
+  description = "A higher number sends changed passwords to AWS."
+  type        = number
+  default     = 1
+}

@@ -75,6 +75,7 @@ visitor ── CloudFront ─┬─ /_next/static/*   private bucket with static
                        └─ everything else   Lambda with the Next.js server ─┬─ Aurora PostgreSQL, asleep when unused
 timer, twice a day ───────────────────────  Lambda with the jobs ───────────┼─ private bucket with documents and photos
                                                                             └─ SES for emails
+timer, every hour ────────────────────────  Lambda that renews example data, only on a website for trying the system
 ```
 
 - **Nothing costs money by the hour while nobody is here.** The database sleeps after five minutes, and there is no private
@@ -84,5 +85,10 @@ timer, twice a day ────────────────────�
 - **The app has no password.** It signs in to the database with a token of its role that is valid for minutes. The
   role in the database owns nothing: `db/rights.sql` lists what it may do, and the tests run with the same rights.
 - **Deleted documents are gone.** The bucket keeps no older versions.
+- **Example data starts over every hour.** This is for a website where people try the system, and it is off unless it is asked for.
+  The new data is made in a second database and takes the place of the old one in one step, so nobody sees it half filled, and a
+  failure leaves the old data. A file notes each sign-in. Without one since the last time, the database is left asleep, and the data
+  is renewed once a day, because the example trips are planned around the present day. Only this function may sign in as the owner
+  of the tables.
 - **The same code runs everywhere.** Settings of the environment choose between a folder and S3, a folder and SES, and a password
   and a token. `.env.example` explains each one.

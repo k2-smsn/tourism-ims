@@ -4,3 +4,8 @@ mail_from   = "hello@islaya.example"
 
 # The first run shows the address of the website. Put it here and run it again.
 # site_url  = "https://example.cloudfront.net"
+
+# Only for a website where people try the system: everything in it is replaced with example data every hour.
+# examples_start_over    = true
+# testers_password       = ""
+# administrator_password = ""

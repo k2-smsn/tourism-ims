@@ -47,7 +47,7 @@ resource "aws_iam_role" "timer" {
 data "aws_iam_policy_document" "timer" {
   statement {
     actions   = ["lambda:InvokeFunction"]
-    resources = [aws_lambda_function.jobs.arn]
+    resources = concat([aws_lambda_function.jobs.arn], aws_lambda_function.examples[*].arn)
   }
 }
 
@@ -57,9 +57,10 @@ resource "aws_iam_role_policy" "timer" {
   policy = data.aws_iam_policy_document.timer.json
 }
 
+# Five minutes past the hour, because example data may be replaced on the hour.
 resource "aws_scheduler_schedule" "jobs" {
   name                         = "${var.project}-jobs"
-  schedule_expression          = "cron(0 8,20 * * ? *)"
+  schedule_expression          = "cron(5 8,20 * * ? *)"
   schedule_expression_timezone = "Asia/Manila"
 
   flexible_time_window {

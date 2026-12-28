@@ -1,9 +1,10 @@
 data "aws_caller_identity" "current" {}
 
 locals {
-  account  = data.aws_caller_identity.current.account_id
-  package  = "${path.module}/../../.local/package"
-  app_role = "islaya_app"
+  account        = data.aws_caller_identity.current.account_id
+  package        = "${path.module}/../../.local/package"
+  app_role       = "islaya_app"
+  database_owner = "postgres"
 
   settings = {
     DATABASE_URL           = "postgres://${local.app_role}@${awscc_rds_db_cluster.main.endpoint.address}:${awscc_rds_db_cluster.main.endpoint.port}/islaya"
@@ -12,6 +13,7 @@ locals {
     FILE_BUCKET            = aws_s3_bucket.files.id
     MAIL_FROM              = "Islaya <${var.mail_from}>"
     VISITOR_ADDRESS_HEADER = "x-visitor-address"
+    EXAMPLES_START_OVER    = var.examples_start_over ? "yes" : "no"
     NODE_ENV               = "production"
   }
 }

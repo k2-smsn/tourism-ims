@@ -37,7 +37,8 @@ A good first round: book a trip as `lia` and send a payment, check it as `accoun
 the ring of the trip.
 
 - After a quiet time, the first sign-in takes about 20 seconds, because the database has to wake.
-- Everybody shares these accounts. Please leave the passwords as they are, and enter no real names, papers or receipts.
+- Everything starts over on the hour. What you did is gone then, and you have to sign in again.
+- Everybody shares these accounts, so enter no real names, papers or receipts.
 - A new account needs a link from an email, and this copy sends emails only to confirmed addresses. The accounts above do
   not need one.
 
@@ -91,6 +92,10 @@ example next to it. What it is made of, and why, is in [docs/architecture.md](do
 4. `npm run db:prepare` makes the database and applies new changes. It needs the settings for AWS in `.env.example`.
 
 For a new version, repeat steps 1 and 4, then 3, and then 2, so nothing new is asked for before it is there.
+
+A website where people only try the system can start over every hour. `examples_start_over` in `terraform.tfvars` turns this on.
+**It replaces everything in the database and all files**, so it stays off for real data. Publish a new version of such a website
+between two full hours, because on the hour the old version would make its own tables again.
 
 ## Read more
 

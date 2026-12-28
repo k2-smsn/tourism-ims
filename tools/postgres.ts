@@ -70,12 +70,23 @@ export async function applyChanges(target: Target): Promise<string[]> {
 
 export const appRole = 'islaya_app';
 
+// The same server and the same person, with another database.
+function inDatabase(name: string, target: Target): Target {
+  if (typeof target === 'string') {
+    const address = new URL(target);
+    address.pathname = `/${name}`;
+    return address.href;
+  }
+  return target.connectionString ? { connectionString: String(inDatabase(name, target.connectionString)) } : { ...target, database: name };
+}
+
 // Makes the role that the app signs in with, and gives it its rights in this database. On AWS it signs in with a token
 // and has no password.
 export async function prepareAppRole(target: Target, signIn: { password: string } | 'iam'): Promise<void> {
-  await withClient(target, async (client) => {
+  // A role belongs to the whole server, so two runs at the same moment take turns. A lock counts only inside one database,
+  // so all of them ask for it in the same one.
+  await withClient(inDatabase('postgres', target), async (client) => {
     await client.query('BEGIN');
-    // A role belongs to the whole server, so two runs at the same moment take turns.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended('islaya_app', 0))");
     const { rowCount } = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [appRole]);
     if (!rowCount) await client.query(`CREATE ROLE ${appRole} LOGIN`);
@@ -85,7 +96,9 @@ export async function prepareAppRole(target: Target, signIn: { password: string 
     // locks. Both are closed after a minute.
     await client.query(`ALTER ROLE ${appRole} SET idle_session_timeout = '60s'`);
     await client.query(`ALTER ROLE ${appRole} SET idle_in_transaction_session_timeout = '60s'`);
-    await client.query(await readFile(join(databaseFolder, 'rights.sql'), 'utf8'));
     await client.query('COMMIT');
   });
+  const rights = await readFile(join(databaseFolder, 'rights.sql'), 'utf8');
+  // Several statements in one query are saved together or not at all.
+  await withClient(target, (client) => client.query(rights));
 }

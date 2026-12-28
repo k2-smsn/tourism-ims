@@ -44,12 +44,12 @@ const customers = [
 
 export type People = Record<string, ExamplePerson>;
 
-export async function addPeople(password: string): Promise<People> {
+export async function addPeople(password: string, administratorPassword: string): Promise<People> {
   const people: People = {};
   const adminEmail = 'admin@islaya.example';
   const invitation = await inviteFirstAdministrator({ name: 'Ada Reyes', email: adminEmail });
-  await choosePassword(visitor, { link: linkIn(invitation), password });
-  const administrator = (people.administrator = await enter(adminEmail, password));
+  await choosePassword(visitor, { link: linkIn(invitation), password: administratorPassword });
+  const administrator = (people.administrator = await enter(adminEmail, administratorPassword));
   for (const { key, name, role } of staff) {
     const email = `${key}@islaya.example`;
     await inviteStaff(administrator, { name, email, role });

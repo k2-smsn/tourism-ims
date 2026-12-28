@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { environment } from './environment';
 
@@ -9,6 +9,8 @@ interface Storage {
   // Returns null when nothing is kept under this key.
   load(key: string): Promise<Uint8Array<ArrayBuffer> | null>;
   remove(key: string): Promise<void>;
+  // The keys that were last saved before this moment.
+  olderThan(moment: Date): Promise<string[]>;
 }
 
 // The build must not follow this path, because it would pack the whole repository into the server bundle.
@@ -32,6 +34,11 @@ const folder: Storage = {
   },
   async remove(key) {
     await rm(placeOf(key), { force: true });
+  },
+  async olderThan(moment) {
+    const keys = await readdir(environment.fileFolder).catch(() => []);
+    const times = await Promise.all(keys.map(async (key) => (await stat(placeOf(key))).mtime));
+    return keys.filter((_, index) => (times[index] ?? moment) < moment);
   },
 };
 
@@ -62,6 +69,14 @@ const bucketNamed = (Bucket: string): Storage => ({
     const { client, DeleteObjectCommand } = await s3();
     await client.send(new DeleteObjectCommand({ Bucket, Key }));
   },
+  async olderThan(moment) {
+    const { client, paginateListObjectsV2 } = await s3();
+    const keys: string[] = [];
+    for await (const { Contents = [] } of paginateListObjectsV2({ client }, { Bucket })) {
+      for (const { Key, LastModified } of Contents) if (Key && LastModified && LastModified < moment) keys.push(Key);
+    }
+    return keys;
+  },
 });
 
 const place = () => (environment.fileBucket ? bucketNamed(environment.fileBucket) : folder);
@@ -70,4 +85,5 @@ export const storage: Storage = {
   save: (key, bytes) => place().save(key, bytes),
   load: (key) => place().load(key),
   remove: (key) => place().remove(key),
+  olderThan: (moment) => place().olderThan(moment),
 };

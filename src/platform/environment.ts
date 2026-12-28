@@ -36,6 +36,10 @@ export const environment = {
   get frontDoorSecretName() {
     return process.env.FRONT_DOOR_SECRET_NAME || null;
   },
+  // Set on a website for testers, whose example data goes back to its beginning.
+  get examplesStartOver() {
+    return process.env.EXAMPLES_START_OVER === 'yes';
+  },
   get visitorAddressHeader() {
     return required('VISITOR_ADDRESS_HEADER');
   },

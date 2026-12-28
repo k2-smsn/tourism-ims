@@ -5,6 +5,7 @@ import { cache } from 'react';
 import type { Actor, Permission } from '@/modules/access';
 import { findActor, type Visitor } from '@/modules/identity';
 import { environment } from '@/platform/environment';
+import { noteSignIn } from '@/platform/examples';
 import { SESSION_NAMES } from './session-name';
 
 const secure = () => environment.siteUrl.startsWith('https:');
@@ -21,6 +22,7 @@ export async function sessionCode(): Promise<string> {
 }
 
 export async function saveSession(code: string): Promise<void> {
+  await noteSignIn();
   (await cookies()).set(cookieName(), code, { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/' });
 }
 

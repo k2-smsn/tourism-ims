@@ -21,6 +21,7 @@ async function bodyOf(request: IncomingMessage): Promise<Buffer> {
 
 export async function startFakeAws(): Promise<FakeAws> {
   const fake = { files: new Map(), mails: [], secrets: new Map(), down: new Set(), asked: [] } as unknown as Omit<FakeAws, 'stop' | 'settings'>;
+  const times = new Map<string, Date>();
   const server = createServer(async (request, response) => {
     const body = await bodyOf(request);
     const path = (request.url ?? '').replace(/\?.*/, '');
@@ -47,8 +48,17 @@ export async function startFakeAws(): Promise<FakeAws> {
       const Value = fake.secrets.get(Name);
       return Value === undefined ? answer(400, JSON.stringify({ __type: 'ParameterNotFound' })) : answer(200, JSON.stringify({ Parameter: { Name, Value } }));
     }
-    if (request.method === 'PUT') fake.files.set(path, body);
+    if (request.method === 'PUT') {
+      fake.files.set(path, body);
+      times.set(path, new Date());
+    }
     if (request.method === 'DELETE') fake.files.delete(path);
+    if (request.url?.includes('list-type=2')) {
+      const bucket = `/${path.split('/')[1]}/`;
+      const inside = [...fake.files.keys()].filter((name) => name.startsWith(bucket));
+      const contents = inside.map((name) => `<Contents><Key>${name.slice(bucket.length)}</Key><LastModified>${times.get(name)?.toISOString()}</LastModified></Contents>`);
+      return answer(200, `<ListBucketResult><IsTruncated>false</IsTruncated>${contents.join('')}</ListBucketResult>`, 'application/xml');
+    }
     if (request.method !== 'GET') return answer(request.method === 'DELETE' ? 204 : 200);
     const file = fake.files.get(path);
     if (!file) return answer(404, '<Error><Code>NoSuchKey</Code><Message>Nothing here</Message></Error>', 'application/xml');

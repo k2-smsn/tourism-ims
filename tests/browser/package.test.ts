@@ -2,7 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addressOf, appRole } from '../../tools/postgres';
+import { pathToFileURL } from 'node:url';
+import { addressOf, appRole, user, withClient } from '../../tools/postgres';
 import { pack } from '../../tools/pack';
 import { startFakeAws, type FakeAws } from '../support/fake-aws';
 import { startFakeCloudFront } from '../support/fake-cloudfront';
@@ -66,9 +67,10 @@ test.afterAll(async () => {
 });
 
 test('the package holds no settings, no notes and nothing for one kind of computer', async () => {
-  expect((await readdir(folder)).sort()).toEqual(['jobs', 'static', 'web']);
+  expect((await readdir(folder)).sort()).toEqual(['examples', 'jobs', 'static', 'web']);
   expect((await readdir(join(folder, 'web'))).sort()).toEqual(['.next', 'node_modules', 'package.json', 'run.sh', 'server.js']);
   expect(await readdir(join(folder, 'jobs'))).toEqual(['index.cjs']);
+  expect((await readdir(join(folder, 'examples'))).sort()).toEqual(['db', 'tools']);
   const everything = await readdir(folder, { recursive: true });
   const links = await readdir(folder, { recursive: true, withFileTypes: true });
   expect(links.filter((entry) => entry.isSymbolicLink()).map(({ name }) => name)).toEqual([]);
@@ -140,12 +142,50 @@ test('a customer signs in, books and sends a photo of the payment', async ({ pag
   expect(log).not.toMatch(/Error/);
 });
 
-test('the timer runs the jobs from their own package', async () => {
-  const program = 'import(process.argv[1]).then(({ default: jobs }) => jobs.handler()).then(() => process.exit(0), (error) => { console.error(error); process.exit(1); })';
-  const { pathToFileURL } = await import('node:url');
-  const child = spawn(process.execPath, ['-e', program, pathToFileURL(join(folder, 'jobs', 'index.cjs')).href], { cwd: folder, env: settings });
+// Calls the handler of a package like Lambda does, in a process of its own.
+async function callHandler(file: string, env: NodeJS.ProcessEnv): Promise<string> {
+  const program = 'import(process.argv[1]).then((all) => (all.handler ?? all.default.handler)()).then(() => process.exit(0), (error) => { console.error(error); process.exit(1); })';
+  const child = spawn(process.execPath, ['-e', program, pathToFileURL(join(folder, file)).href], { cwd: folder, env });
   let said = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => (said += text));
   expect(await new Promise((done) => child.on('exit', done)), said).toBe(0);
+  return said;
+}
+
+test('the timer lets the example data start over from its own package', async () => {
+  const name = 'packed_examples';
+  const server = addressOf(postgresPort, 'postgres');
+  await withClient(server, async (client) => {
+    await client.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await client.query(`CREATE DATABASE ${name}`);
+  });
+  aws.secrets.set('/tourism-aws/testers', 'Everybody2026');
+  aws.secrets.set('/tourism-aws/administrator', 'OnlyOne2026');
+  const env = {
+    ...settings,
+    TEMP: process.env.TEMP,
+    DATABASE_URL: addressOf(postgresPort, name, appRole),
+    DATABASE_OWNER: user,
+    FILE_BUCKET: 'example-files',
+    EXAMPLES_START_OVER: 'yes',
+    TESTERS_PASSWORD_NAME: '/tourism-aws/testers',
+    ADMINISTRATOR_PASSWORD_NAME: '/tourism-aws/administrator',
+  };
+  try {
+    const mails = aws.mails.length;
+    expect(await callHandler('examples/tools/index.mjs', env)).toContain('The example data started over.');
+    expect(await callHandler('examples/tools/index.mjs', env)).toContain('Nobody signed in');
+    const { rows } = await withClient(addressOf(postgresPort, name), (client) => client.query('SELECT count(*)::int AS people FROM accounts'));
+    expect(rows).toEqual([{ people: 11 }]);
+    expect(aws.files.has('/example-files/showcase.json')).toBe(true);
+    // The example people have made-up addresses, so nothing may be sent to them.
+    expect(aws.mails.length).toBe(mails);
+  } finally {
+    await withClient(server, (client) => client.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`));
+  }
+});
+
+test('the timer runs the jobs from their own package', async () => {
+  const said = await callHandler('jobs/index.cjs', settings);
   expect(JSON.parse(said.trim().split('\n').at(-1) ?? '')).toMatchObject({ 'renew the public pages': expect.any(Number), 'send waiting mails': expect.any(Number) });
 });

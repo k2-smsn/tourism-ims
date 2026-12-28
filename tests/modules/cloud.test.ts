@@ -37,6 +37,13 @@ describe.each(['folder', 'bucket'])('files in a %s', (kind) => {
     expect((await storage.load('empty'))?.length).toBe(0);
     await storage.remove('photo.png');
     expect(await storage.load('photo.png')).toBeNull();
+    const moment = new Date(Date.now() + 5);
+    await new Promise((done) => setTimeout(done, 30));
+    await storage.save('newer', bytes);
+    const older = await storage.olderThan(moment);
+    expect(older).toContain('empty');
+    expect(older).not.toContain('newer');
+    expect(await storage.olderThan(new Date(0))).toEqual([]);
     // Removing twice is no error, because a job may run again.
     await storage.remove('photo.png');
     expect(aws.files.has('/private-files/empty')).toBe(kind === 'bucket');

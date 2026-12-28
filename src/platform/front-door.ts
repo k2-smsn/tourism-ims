@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { environment } from './environment';
+import { readSecret } from './secrets';
 
 // WHO MAY KNOCK
 // On AWS the app has a public address of its own next to the one of the website. CloudFront sends a secret with every
@@ -9,13 +10,6 @@ import { environment } from './environment';
 export const SECRET_HEADER = 'x-front-door';
 
 let secret: Promise<string> | undefined;
-
-async function readSecret(name: string): Promise<string> {
-  const { SSMClient, GetParameterCommand } = await import('@aws-sdk/client-ssm');
-  const { Parameter } = await new SSMClient({}).send(new GetParameterCommand({ Name: name, WithDecryption: true }));
-  if (!Parameter?.Value) throw new Error(`The secret ${name} is empty.`);
-  return Parameter.Value;
-}
 
 export async function cameThroughFrontDoor(shown: string | null): Promise<boolean> {
   const name = environment.frontDoorSecretName;

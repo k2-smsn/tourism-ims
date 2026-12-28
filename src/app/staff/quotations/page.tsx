@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import type { Actor } from '@/modules/access';
 import { findQuotation, listQuotations, type QuotationView } from '@/modules/quotations';
 import { showMoney } from '@/platform/money';

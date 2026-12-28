@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import type { Actor } from '@/modules/access';
 import { findAppointment, listAppointments, type AppointmentView } from '@/modules/appointments';
 import { today } from '@/platform/clock';

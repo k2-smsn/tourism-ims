@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import { readShowcase } from '@/modules/showcase';
 import { showMoney } from '@/platform/money';
 import { plural } from '@/platform/words';

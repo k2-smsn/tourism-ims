@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import { listOwnTrips, type BookingView } from '@/modules/bookings';
 import { listOwnQuotations } from '@/modules/quotations';
 import { today } from '@/platform/clock';

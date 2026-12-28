@@ -10,6 +10,7 @@ const tables = {
   group: ['@/platform/database', '@/modules/audit', '@/modules/events'],
   message: 'A page asks a module. Without a database, it cannot call the functions that modules keep for each other.',
 };
+const links = { group: ['next/link'], message: 'Use the link of @/ui/link, which does not fetch every page ahead.' };
 const modules = { group: ['@/modules/*'], message: 'This layer knows no business rules.' };
 
 const refuse = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
@@ -19,11 +20,12 @@ const rules = [
   ...next,
   ...typescript,
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },
-  { files: ['src/app/**'], rules: refuse(insideModule, tables) },
+  { files: ['src/app/**'], rules: refuse(insideModule, tables, links) },
   { files: ['tools/**'], rules: refuse(insideModule) },
   { files: ['src/modules/**'], rules: refuse(insideModule, pages) },
   { files: ['src/platform/**'], rules: refuse(modules, pages) },
-  { files: ['src/ui/**'], rules: refuse(modules, { group: ['@/app/*', '@/platform/*'], message: 'The design system only draws.' }) },
+  { files: ['src/ui/**'], rules: refuse(modules, { group: ['@/app/*', '@/platform/*'], message: 'The design system only draws.' }, links) },
+  { files: ['src/ui/link.tsx'], rules: refuse(modules) },
 ];
 
 export default rules;

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import { Field } from '@/ui/field';
 import { Form, SubmitButton } from '@/ui/form';
 import { linkLook, StepFrame } from '../../_parts/step-frame';

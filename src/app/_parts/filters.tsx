@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import { Button } from '@/ui/button';
 import { classes } from '@/ui/classes';
 import type { Option } from '@/ui/field';

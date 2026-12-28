@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import type { Actor } from '@/modules/access';
 import { findInvoice } from '@/modules/billing';
 import { findBooking, listBookings, type BookingView, type ChangeRequest } from '@/modules/bookings';

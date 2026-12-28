@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Link } from '@/ui/link';
 import { redirect } from 'next/navigation';
 import { Field, PasswordField } from '@/ui/field';
 import { Form, SubmitButton } from '@/ui/form';

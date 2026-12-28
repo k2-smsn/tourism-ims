@@ -5,7 +5,6 @@ resource "awscc_rds_db_cluster" "main" {
   db_cluster_identifier      = "${var.project}-db"
   engine                     = "aurora-postgresql"
   with_express_configuration = true
-  database_name              = "islaya"
 
   # Capacity is paid by the hour. The upper limit is also a limit on the cost of a busy or broken day.
   serverless_v2_scaling_configuration = {
@@ -14,7 +13,8 @@ resource "awscc_rds_db_cluster" "main" {
     seconds_until_auto_pause = 300
   }
 
-  backup_retention_period = 7
+  # An account on the free plan of AWS cannot keep backups for longer than one day.
+  backup_retention_period = 1
   copy_tags_to_snapshot   = true
   deletion_protection     = true
 

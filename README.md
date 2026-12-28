@@ -20,6 +20,27 @@ All names, contacts and example data are made up.
 Each trip has a **readiness ring** with six parts: payment, traveler details, travel documents, reservations, preparation
 and assigned staff. An open part says who has to act and until when.
 
+## Try it
+
+The system runs at **https://d1orl2j20mpqls.cloudfront.net** with example people and trips. Every account below has the
+password `Trip21efbd85883c1`. The administrator is not open to testers.
+
+| Email | Role | What to try |
+|---|---|---|
+| `lia@travelers.example`, `marco@travelers.example`, `ines@travelers.example`, `theo@travelers.example` | Customer | Book a trip, send a payment, list who travels, ask for an office visit |
+| `planner@islaya.example`, `planner2@islaya.example` | Travel staff | Prepare a trip, order rooms and boats, answer a request for a price |
+| `accounting@islaya.example` | Accounting | Check a payment, change an invoice, read the money report |
+| `guide@islaya.example`, `guide2@islaya.example` | Tour guide | See the group, write to it, ask for leave |
+| `manager@islaya.example` | Manager | Plan a departure, assign work, answer leave, read the reports |
+
+A good first round: book a trip as `lia` and send a payment, check it as `accounting`, then sign in as `lia` again and look at
+the ring of the trip.
+
+- After a quiet time, the first sign-in takes about 20 seconds, because the database has to wake.
+- Everybody shares these accounts. Please leave the passwords as they are, and enter no real names, papers or receipts.
+- A new account needs a link from an email, and this copy sends emails only to confirmed addresses. The accounts above do
+  not need one.
+
 ## Start it
 
 It needs Node.js 24 or newer. The database comes with the packages, so nothing else has to be installed.

@@ -20,6 +20,7 @@ export const bookings = pgTable('bookings', {
   movedFrom: date('moved_from'),
   note: text(),
   cancelReason: text('cancel_reason'),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   createdAt: time('created_at').defaultNow(),
 });
 

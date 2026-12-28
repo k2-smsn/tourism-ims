@@ -6,7 +6,7 @@ import { lockCustomer } from '@/modules/customers';
 import { lockDeparture, releaseSeats, takeSeats } from '@/modules/departures';
 import { announce } from '@/modules/events';
 import { readSettings } from '@/modules/settings';
-import { addDays, dayOf, daysBetween, hoursFromNow, today, type Day } from '@/platform/clock';
+import { addDays, clock, dayOf, daysBetween, hoursFromNow, today, type Day } from '@/platform/clock';
 import type { Change, Queries } from '@/platform/database';
 import { readComingDay, readId } from '@/platform/input';
 import type { Centavos } from '@/platform/money';
@@ -122,7 +122,7 @@ export function refundShare(startsOn: Day): number {
 
 export async function cancel(tx: Change, who: Person, booking: Booking, input: { refundPercent: number; reason: string }): Promise<void> {
   const { refundPercent, reason } = input;
-  await tx.update(bookings).set({ status: 'cancelled', cancelReason: reason }).where(eq(bookings.id, booking.id));
+  await tx.update(bookings).set({ status: 'cancelled', cancelReason: reason, cancelledAt: clock.now() }).where(eq(bookings.id, booking.id));
   // A request that still waits has nothing left to change.
   await tx
     .update(requests)

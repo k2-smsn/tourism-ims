@@ -1,11 +1,12 @@
-import { readdir } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { bookTrip, cancelBooking } from '@/modules/bookings';
 import { assignOrder } from '@/modules/orders';
 import * as travelers from '@/modules/travelers';
 import {
-  addTraveler, checkDocument, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
+  addTraveler, checkDocument, DAYS_KEPT, deleteOldDocuments, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
 } from '@/modules/travelers';
 import { database } from '@/platform/database';
 import { attackActions, fitsName, fitsText } from '../support/attacks';
@@ -104,7 +105,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['travelersOfBookings'],
+  ['travelersOfBookings', 'deleteOldDocuments'],
 );
 
 describe('travelers', () => {
@@ -275,7 +276,7 @@ describe('a document', () => {
       sendDocument(customer, { travelerId, kind: 'passport', file: PHOTO }),
     );
     expect(refusal).toMatch(/already verified/);
-    const cancelled = await whileChanging(sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'x' WHERE id = ${bookingId}`, () =>
+    const cancelled = await whileChanging(sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'x', cancelled_at = now() WHERE id = ${bookingId}`, () =>
       addTraveler(customer, { ...details, bookingId }),
     );
     expect(cancelled).toMatch(/is cancelled/);
@@ -289,6 +290,98 @@ describe('a document', () => {
     const customer = await addPerson('customer');
     const { bookingId } = await sent(customer);
     expect(JSON.stringify(await listTravelers(customer, bookingId))).not.toMatch(/fileKey|\.png/);
+  });
+});
+
+describe('the files of a trip that is over', () => {
+  // The number of days from today to the last day of the trip.
+  const lastDayOf = async (bookingId: number) => (await one<{ days: number }>(sql`SELECT ends_on - ${comingDay(0)}::date AS days FROM bookings WHERE id = ${bookingId}`)).days;
+  const documentsOf = async (bookingId: number) => (await travelersOfBookings(database(), [bookingId])).get(bookingId)?.[0]?.documents.length;
+  // Trips of the other tests would be counted too.
+  const clear = () => daysLater(5000, deleteOldDocuments);
+
+  it('are deleted after thirty days, with nothing else of the trip', async () => {
+    await clear();
+    const customer = await addPerson('customer');
+    const { bookingId, documentId } = await sent(customer);
+    const last = await lastDayOf(bookingId);
+    const before = await files();
+    const early = await daysLater(last + DAYS_KEPT - 1, () => outcomeOf(deleteOldDocuments));
+    expect([early.result, early.changed]).toEqual([0, []]);
+    const { result, changed } = await daysLater(last + DAYS_KEPT, () => outcomeOf(deleteOldDocuments));
+    expect([result, changed]).toEqual([1, ['audit_entries', 'audit_tip', 'traveler_documents']]);
+    expect(await files()).toBe(before - 1);
+    expect(await refusalOf(() => openDocument(customer, documentId))).toMatch(/does not exist/);
+    expect((await listTravelers(customer, bookingId))[0]).toMatchObject({ name: 'Lia Santos', passportNumber: 'P1234567A', documents: [] });
+    expect(await one(sql`SELECT person, summary FROM audit_entries ORDER BY id DESC LIMIT 1`)).toEqual({
+      person: 'System', summary: `Booking ${bookingId}: 1 document, because the trip was over for 30 days`,
+    });
+    const again = await daysLater(last + DAYS_KEPT, () => outcomeOf(deleteOldDocuments));
+    expect([again.result, again.changed]).toEqual([0, []]);
+  });
+
+  it('are deleted thirty days after a cancellation, also when the trip is still to come', async () => {
+    await clear();
+    const { bookingId } = await sent(await addPerson('customer'));
+    const other = await sent(await addPerson('customer'));
+    expect(await lastDayOf(bookingId)).toBeGreaterThan(DAYS_KEPT + 5);
+    await daysLater(5, async () => cancelBooking(await staff(), { bookingId, by: 'customer', reason: 'Plans' }));
+    expect(await daysLater(DAYS_KEPT + 4, deleteOldDocuments)).toBe(0);
+    expect(await daysLater(DAYS_KEPT + 5, deleteOldDocuments)).toBe(1);
+    expect(await documentsOf(bookingId)).toBe(0);
+    expect(await documentsOf(other.bookingId)).toBe(1);
+  });
+
+  it('are not kept longer by a cancellation after the trip', async () => {
+    await clear();
+    const { bookingId } = await sent(await addPerson('customer'));
+    const last = await lastDayOf(bookingId);
+    await database().execute(sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'x', cancelled_at = now() + make_interval(days => ${last + 20}) WHERE id = ${bookingId}`);
+    expect(await daysLater(last + DAYS_KEPT, deleteOldDocuments)).toBe(1);
+  });
+
+  it('stay when the trip is moved at the same moment', async () => {
+    await clear();
+    const { bookingId } = await sent(await addPerson('customer'));
+    const last = await lastDayOf(bookingId);
+    await daysLater(last + DAYS_KEPT, () =>
+      whileChanging(sql`UPDATE bookings SET ends_on = ends_on + 1 WHERE id = ${bookingId}`, deleteOldDocuments),
+    );
+    expect(await documentsOf(bookingId)).toBe(1);
+  });
+
+  it('are deleted once by two runs at the same moment', async () => {
+    await clear();
+    await sent(await addPerson('customer'));
+    const runs = await daysLater(500, () => Promise.all([deleteOldDocuments(), deleteOldDocuments()]));
+    expect(runs.sort()).toEqual([0, 1]);
+  });
+
+  it('are not reported again when another run was faster', async () => {
+    await clear();
+    const { bookingId, travelerId } = await sent(await addPerson('customer'));
+    const faster = sql`WITH held AS (UPDATE bookings SET note = note WHERE id = ${bookingId}) DELETE FROM traveler_documents WHERE traveler_id = ${travelerId}`;
+    const entries = async () => (await one<{ total: number }>(sql`SELECT count(*)::int AS total FROM audit_entries WHERE action = 'Delete travel documents'`)).total;
+    const before = await entries();
+    await daysLater(500, () => whileChanging(faster, deleteOldDocuments));
+    expect(await entries()).toBe(before);
+  });
+
+  it('are tried again when one cannot be deleted, and do not hold up the others', async () => {
+    await clear();
+    const [stuck, other] = [await sent(await addPerson('customer')), await sent(await addPerson('customer'))];
+    const { file_key: key } = await one<{ file_key: string }>(sql`SELECT file_key FROM traveler_documents WHERE id = ${stuck.documentId}`);
+    // A folder in the place of the file cannot be deleted like a file.
+    const place = join(process.env.FILE_FOLDER ?? '', key);
+    await rm(place);
+    await mkdir(place);
+    await daysLater(500, async () => {
+      await expect(deleteOldDocuments()).rejects.toThrow('The documents of 1 trip could not be deleted.');
+      expect([await documentsOf(stuck.bookingId), await documentsOf(other.bookingId)]).toEqual([1, 0]);
+      await rm(place, { recursive: true });
+      expect(await deleteOldDocuments()).toBe(1);
+      expect(await documentsOf(stuck.bookingId)).toBe(0);
+    });
   });
 });
 

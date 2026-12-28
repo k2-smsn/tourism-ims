@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { cancelBooking } from '@/modules/bookings';
 import { assignGuide } from '@/modules/departures';
@@ -8,7 +9,7 @@ import { monthsAfter } from '@/modules/readiness/judge';
 import { addTraveler, checkDocument, editTraveler, listTravelers, sendDocument } from '@/modules/travelers';
 import { attackActions } from '../support/attacks';
 import { addBooking, addOrder, addSupplierFor, addTour, addTrip, comingDay, manager, pay, PHOTO, sendPayment, type TestTrip } from '../support/shop';
-import { addPerson, daysLater, type TestPerson } from '../support/world';
+import { addPerson, daysLater, one, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
 const staff = () => (desk ??= addPerson('travel_staff'));
@@ -111,6 +112,14 @@ describe('a trip', () => {
     const found = await readinessOf(trip.customer, trip.bookingId);
     expect(found?.state).toBe('ready');
     await daysLater(59, async () => expect((await readinessOf(person, trip.bookingId))?.state).toBe('ready'));
+  });
+
+  it('is asked until the last day of the trip, and not after it', async () => {
+    const person = await staff();
+    const trip = await addBooking();
+    const { days } = await one<{ days: number }>(sql`SELECT ends_on - ${comingDay(0)}::date AS days FROM bookings WHERE id = ${trip.bookingId}`);
+    await daysLater(days, async () => expect(await readinessOf(person, trip.bookingId)).not.toBeNull());
+    await daysLater(days + 1, async () => expect(await readinessOf(person, trip.bookingId)).toBeNull());
   });
 
   it('is at risk with one late check, or with an open one a week before', async () => {

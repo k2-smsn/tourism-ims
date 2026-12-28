@@ -83,4 +83,15 @@ test('a trip gets ready when its passport is checked @phone', async ({ page, con
   await signIn(context, customer);
   await page.goto(`/my-trips/${bookingId}`);
   await expect(page.getByRole('img', { name: '6 of 6 checks are done' })).toBeVisible();
+
+  // Long after the trip the passport is deleted, and nobody is asked for it again.
+  const passport = page.locator('a[href^="/files/documents/"]');
+  await expect(passport).toBeVisible();
+  await query('UPDATE bookings SET starts_on = starts_on - 90, ends_on = ends_on - 90 WHERE id = $1', [bookingId]);
+  await query('DELETE FROM traveler_documents WHERE traveler_id IN (SELECT id FROM travelers WHERE booking_id = $1)', [bookingId]);
+  await page.reload();
+  await expect(page.getByText(/^Born /)).toBeVisible();
+  await expect(passport).toHaveCount(0);
+  await expect(page.getByText('Missing')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /checks are done/ })).toHaveCount(0);
 });

@@ -82,6 +82,8 @@ else is **Needs work**.
 - Changing the name, birthdate or passport of a traveler sends verified documents back for a check.
 - Customers enter travelers and send documents themselves, until the trip starts. Staff do it only for a customer without
   an account. A new file replaces one that is waiting or was rejected, and the old one is deleted.
+- The files of IDs, passports and visas are deleted 30 days after the last day of the trip, or 30 days after it was
+  cancelled. The names, the details that were typed in and the payment proofs stay.
 - An ID or passport opens only for the customer and the travel staff who work on the trip. A guide sees the names, special
   needs and emergency contacts of the own group. A payment proof opens only for the customer,
   accounting and the manager.

@@ -412,7 +412,7 @@ describe('two changes at the same moment', () => {
     const desk = await staff();
     const trip = await addBooking();
     const { bookingId } = trip;
-    const stop = sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'Other' WHERE id = ${bookingId}`;
+    const stop = sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'Other', cancelled_at = now() WHERE id = ${bookingId}`;
     expect(await whileChanging(stop, () => confirmBooking(desk, { bookingId, reason: 'Trusted' }))).toMatch(/cancelled/);
 
     const moved = await addBooking();
@@ -425,7 +425,7 @@ describe('two changes at the same moment', () => {
     const paying = await addBooking();
     const proofId = await sendPayment(paying, '6,000');
     const accounting = await addPerson('accounting');
-    await whileChanging(sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'Other' WHERE id = ${paying.bookingId}`, () =>
+    await whileChanging(sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'Other', cancelled_at = now() WHERE id = ${paying.bookingId}`, () =>
       checkProof(accounting, { proofId, decision: 'verified', reason: '' }),
     );
     expect(await statusOf(paying.bookingId)).toBe('cancelled');

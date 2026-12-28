@@ -1,7 +1,7 @@
 import type { Actor } from '@/modules/access';
 import type { BookingView } from '@/modules/bookings';
 import type { DocumentKind } from '@/modules/catalog';
-import { listTravelers, type TravelDocument, type TravelerView } from '@/modules/travelers';
+import { DAYS_KEPT, listTravelers, type TravelDocument, type TravelerView } from '@/modules/travelers';
 import { today } from '@/platform/clock';
 import { Refusal } from '@/platform/refusal';
 import { plural, showDate } from '@/platform/words';
@@ -39,6 +39,8 @@ export async function TravelersPanel({ actor, booking }: { actor: Actor; booking
     checks: active && actor.permissions.has('travelers.check'),
   };
   const needed = booking.service.documents;
+  // After the trip a document can be deleted already, and nobody has to send it again.
+  const asks = active && booking.endsOn >= today();
   return (
     <Panel
       title="Travelers"
@@ -58,7 +60,7 @@ export async function TravelersPanel({ actor, booking }: { actor: Actor; booking
       ) : (
         <ul className="divide-y divide-line">
           {travelers.map((traveler) => (
-            <TravelerItem key={traveler.id} traveler={traveler} needed={needed} rights={rights} />
+            <TravelerItem key={traveler.id} traveler={traveler} needed={needed} asks={asks} rights={rights} />
           ))}
         </ul>
       )}
@@ -83,7 +85,8 @@ function TravelerFields({ traveler, needed }: { traveler?: TravelerView; needed:
   );
 }
 
-function TravelerItem({ traveler, needed, rights }: { traveler: TravelerView; needed: DocumentKind[]; rights: Rights }) {
+function TravelerItem({ traveler, needed, asks, rights }: { traveler: TravelerView; needed: DocumentKind[]; asks: boolean; rights: Rights }) {
+  const documentOf = (kind: DocumentKind) => traveler.documents.find((one) => one.kind === kind);
   const hidden = <input type="hidden" name="travelerId" value={traveler.id} />;
   const facts = [
     `Born ${showDate(traveler.birthdate)}`,
@@ -110,8 +113,8 @@ function TravelerItem({ traveler, needed, rights }: { traveler: TravelerView; ne
           </div>
         )}
       </div>
-      {needed.map((kind) => (
-        <DocumentRow key={kind} traveler={traveler} kind={kind} document={traveler.documents.find((one) => one.kind === kind)} rights={rights} />
+      {needed.filter((kind) => asks || documentOf(kind)).map((kind) => (
+        <DocumentRow key={kind} traveler={traveler} kind={kind} document={documentOf(kind)} rights={rights} />
       ))}
     </li>
   );
@@ -132,7 +135,7 @@ function DocumentRow({ traveler, kind, document, rights }: { traveler: TravelerV
       )}
       {document ? <Status tone={proofStates[document.status].tone}>{proofStates[document.status].label}</Status> : <Status tone="waiting">Missing</Status>}
       {rights.enters && document?.status !== 'verified' && (
-        <Sheet key={document?.id ?? 'new'} open={document ? 'Replace' : 'Send'} look={document ? 'quiet' : 'main'} size="small" title={`${name} of ${traveler.name}`} intro="A sharp photo or PDF where every line can be read. Only the staff who prepare this trip open it." action={sendDocumentAction} submit="Send the file">
+        <Sheet key={document?.id ?? 'new'} open={document ? 'Replace' : 'Send'} look={document ? 'quiet' : 'main'} size="small" title={`${name} of ${traveler.name}`} intro={`A sharp photo or PDF where every line can be read. Only the staff who prepare this trip open it. It is deleted ${DAYS_KEPT} days after the trip, or after it is cancelled.`} action={sendDocumentAction} submit="Send the file">
           <input type="hidden" name="travelerId" value={traveler.id} />
           <input type="hidden" name="kind" value={kind} />
           <FileField name="file" label="File" hint="JPG, PNG or PDF, up to 4 MB." required />

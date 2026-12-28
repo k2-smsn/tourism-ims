@@ -3,6 +3,7 @@ import { bookingsByIds, comingBookings, type BookingView } from '@/modules/booki
 import { departuresByIds } from '@/modules/departures';
 import { ordersOfBookings } from '@/modules/orders';
 import { travelersOfBookings } from '@/modules/travelers';
+import { today } from '@/platform/clock';
 import { database } from '@/platform/database';
 import { pageOf, type Pages } from '@/platform/lists';
 import { judge, type Readiness, type ReadinessState } from './judge';
@@ -35,7 +36,9 @@ export async function readinessOf(actor: Actor, bookingId: number): Promise<Read
   requireOneOf(actor, 'trips.own', 'bookings.view');
   const booking = (await bookingsByIds(database(), [bookingId])).get(bookingId);
   const allowed = actor.permissions.has('bookings.view') || booking?.customer.accountId === actor.accountId;
-  if (!booking || !allowed || (booking.status !== 'pending' && booking.status !== 'confirmed')) return null;
+  const active = booking?.status === 'pending' || booking?.status === 'confirmed';
+  // A trip that ended has nothing left to prepare, also when nobody finished it yet.
+  if (!allowed || !active || booking.endsOn < today()) return null;
   return (await judgeAll([booking])).get(bookingId) ?? null;
 }
 

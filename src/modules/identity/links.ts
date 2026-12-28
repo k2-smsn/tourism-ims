@@ -66,6 +66,16 @@ async function inTheSameTime(work: () => Promise<void>): Promise<void> {
   if (result.status === 'rejected') throw result.reason;
 }
 
+// For an email that somebody waits for. When it cannot leave, the person hears what to do.
+export async function sendOrSay(mail: Mail, message: string): Promise<void> {
+  try {
+    await sendMail(mail);
+  } catch (error) {
+    console.error('An email that somebody waits for was not sent.', error);
+    throw new Refusal(message);
+  }
+}
+
 // Starts an account. Nothing tells the visitor whether the email already has one. The email itself does.
 export async function requestSignUp(visitor: Visitor, input: { email: unknown }): Promise<void> {
   const email = readEmail(input.email);
@@ -87,7 +97,8 @@ export async function requestSignUp(visitor: Visitor, input: { email: unknown })
         text: `Open this link to finish your account:\n\n${environment.siteUrl}/sign-up/finish?link=${code}\n\nThe link works once, for 24 hours. If this was not you, ignore this email and no account is made.`,
       };
     });
-    await sendMail(mail);
+    // The same for a known and an unknown email, because both get one.
+    await sendOrSay(mail, 'The email could not be sent. Please try again later, or contact the office.');
   });
 }
 
@@ -106,7 +117,13 @@ export async function requestPasswordLink(visitor: Visitor, input: { email: unkn
       });
       return savePasswordLink(tx, account);
     });
-    if (mail) await sendMail(mail);
+    if (!mail) return;
+    try {
+      await sendMail(mail);
+    } catch (error) {
+      // Only a known email gets this far, so an error on the page would tell that the account exists.
+      console.error('A password link was not sent.', error);
+    }
   });
 }
 

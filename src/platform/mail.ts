@@ -27,11 +27,16 @@ async function sendWithSes(from: string, { to, subject, text }: Mail): Promise<v
   const { SESv2Client, SendEmailCommand } = await import('@aws-sdk/client-sesv2');
   client ??= new SESv2Client({});
   const content = (Data: string) => ({ Data, Charset: 'UTF-8' });
-  await client.send(
-    new SendEmailCommand({
-      FromEmailAddress: from,
-      Destination: { ToAddresses: [to] },
-      Content: { Simple: { Subject: content(subject), Body: { Text: content(text) } } },
-    }),
-  );
+  try {
+    await client.send(
+      new SendEmailCommand({
+        FromEmailAddress: from,
+        Destination: { ToAddresses: [to] },
+        Content: { Simple: { Subject: content(subject), Body: { Text: content(text) } } },
+      }),
+    );
+  } catch (error) {
+    // The message of the service repeats the address of the person, which does not belong in a log.
+    throw new Error(`The mail service did not take the email. Its reason was ${error instanceof Error ? error.name : 'unknown'}.`);
+  }
 }

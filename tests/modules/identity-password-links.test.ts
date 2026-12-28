@@ -1,10 +1,13 @@
+import { inspect } from 'node:util';
 import { sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { choosePassword, findActor, findLink, finishSignUp, requestPasswordLink, requestSignUp, signIn } from '@/modules/identity';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  choosePassword, findActor, findLink, finishSignUp, inviteStaff, requestPasswordLink, requestSignUp, sendPasswordLink, signIn,
+} from '@/modules/identity';
 import { answer } from '@/modules/identity/links';
 import { database } from '@/platform/database';
 import { fitsPassword, WRONG_VALUES } from '../support/attacks';
-import { addPerson, clearMails, linkIn, mails, outcomeOf, PASSWORD, refusalOf, rows, whileChanging } from '../support/world';
+import { addPerson, clearMails, linkIn, mails, one, outcomeOf, PASSWORD, refusalOf, rows, whileChanging } from '../support/world';
 
 let number = 0;
 const freshEmail = () => `person.${(number += 1)}@islaya.example`;
@@ -18,6 +21,50 @@ async function signUpLink(email: string) {
 }
 
 beforeEach(clearMails);
+
+// Runs some work while no email can leave.
+async function withoutMail<Result>(work: () => Promise<Result>): Promise<{ result: Result; logged: string }> {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  // A file in the place of the folder.
+  vi.stubEnv('MAIL_FOLDER', 'package.json');
+  try {
+    return { result: await work(), logged: inspect(logged.mock.calls) };
+  } finally {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  }
+}
+
+describe('while no email can leave', () => {
+  it('asking for a password link tells nobody which accounts exist', async () => {
+    const known = await addPerson('customer');
+    for (const email of [known.email, freshEmail()]) {
+      const { result, logged } = await withoutMail(() => outcomeOf(() => requestPasswordLink(freshVisitor(), { email })));
+      expect(result.refusal, email).toBeNull();
+      expect(logged.includes('was not sent'), email).toBe(email === known.email);
+    }
+  });
+
+  it('a new visitor and somebody with an account hear the same', async () => {
+    const known = await addPerson('customer');
+    for (const email of [known.email, freshEmail()]) {
+      const { result } = await withoutMail(() => refusalOf(() => requestSignUp(freshVisitor(), { email })));
+      expect(result).toBe('The email could not be sent. Please try again later, or contact the office.');
+    }
+  });
+
+  it('an administrator hears that the invitation is still to be sent, and sends it later', async () => {
+    const administrator = await addPerson('administrator');
+    const email = freshEmail();
+    const { result } = await withoutMail(() => refusalOf(() => inviteStaff(administrator, { name: 'Ben Cruz', email, role: 'manager' })));
+    expect(result).toMatch(/saved, but the invitation could not be sent/);
+    const { id } = await one<{ id: string }>(sql`SELECT id FROM accounts WHERE email = ${email} AND status = 'invited'`);
+    expect((await withoutMail(() => refusalOf(() => sendPasswordLink(administrator, { accountId: id })))).result).toMatch(/could not be sent/);
+    await sendPasswordLink(administrator, { accountId: id });
+    await choosePassword(freshVisitor(), { link: linkIn((await mails()).at(-1)), password: PASSWORD });
+    expect(await one(sql`SELECT status FROM accounts WHERE id = ${id}`)).toEqual({ status: 'active' });
+  });
+});
 
 describe('choosing a new password', () => {
   it('sends a link only to an open account, with the same answer for everybody', async () => {

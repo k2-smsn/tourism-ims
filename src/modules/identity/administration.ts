@@ -5,9 +5,8 @@ import { announce } from '@/modules/events';
 import { change, database, isDuplicate, type Change } from '@/platform/database';
 import { readChoice, readEmail, readId, readPersonName } from '@/platform/input';
 import { containing, pageOf, type Pages } from '@/platform/lists';
-import { sendMail } from '@/platform/mail';
 import { Refusal } from '@/platform/refusal';
-import { closeLinks, savePasswordLink } from './links';
+import { closeLinks, savePasswordLink, sendOrSay } from './links';
 import { closeSessions } from './sessions';
 import { accounts } from './tables';
 
@@ -71,7 +70,7 @@ export async function inviteStaff(actor: Actor, input: { name: unknown; email: u
   const email = readEmail(input.email);
   const role = readChoice(input.role, STAFF_ROLES, 'role', 'role');
   const { accountId, mail } = await saveInvitation(actor, { name, email, role });
-  await sendMail(mail);
+  await sendOrSay(mail, 'The account is saved, but the invitation could not be sent. Open the account and send a password link later.');
   return accountId;
 }
 
@@ -139,7 +138,7 @@ export async function sendPasswordLink(actor: Actor, input: { accountId: unknown
     });
     return savePasswordLink(tx, account);
   });
-  await sendMail(mail);
+  await sendOrSay(mail, 'The email could not be sent. Please try again later.');
 }
 
 export async function changeRole(actor: Actor, input: { accountId: unknown; role: unknown }): Promise<void> {

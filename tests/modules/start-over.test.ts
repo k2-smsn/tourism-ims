@@ -216,8 +216,11 @@ it('gives rights in several databases at the same moment', async () => {
 
 it('is done by one run at a time', async () => {
   await closeOwner();
-  const both = await Promise.all([startOver(passwords), new Promise<boolean>((done) => setTimeout(() => done(startOver(passwords)), 300))]);
-  expect(both).toEqual([true, false]);
+  const both = await Promise.all([startOver(passwords), startOver(passwords)]);
+  expect(both.sort()).toEqual([false, true]);
+  // Closing twice at the same moment is no error, because either run may be the last one.
+  await database().execute(sql`SELECT 1`);
+  await Promise.all([closeDatabase(), closeDatabase()]);
   expect(await enter('ines@travelers.example', passwords.testers)).toBeTruthy();
 });
 

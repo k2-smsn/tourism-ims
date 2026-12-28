@@ -60,8 +60,10 @@ export async function answersWithin(milliseconds: number): Promise<boolean> {
 }
 
 export async function closeDatabase(): Promise<void> {
-  await kept.islayaDatabase?.$client.end();
+  const closing = kept.islayaDatabase;
+  // It is forgotten before the wait, so nobody uses it or closes it again in the meantime.
   delete kept.islayaDatabase;
+  await closing?.$client.end();
 }
 
 const DEADLOCK = '40P01';

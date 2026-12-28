@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, use, useActionState, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, use, useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from './button';
 import { classes } from './classes';
@@ -43,8 +43,30 @@ export function Form({ action, children, className, onDone }: { action: FormActi
           </p>
         )}
         {children}
+        <Patience />
       </form>
     </Current>
+  );
+}
+
+const LONG = 3_000;
+
+// Says why nothing happens yet. After a quiet time the first step has to wake the database.
+function Patience() {
+  const { pending } = useFormStatus();
+  return pending ? <LongWait /> : null;
+}
+
+function LongWait() {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p role="status" className={long ? 'text-soft' : 'sr-only'}>
+      {long && 'Still working. After a quiet time the first step can take half a minute.'}
+    </p>
   );
 }
 

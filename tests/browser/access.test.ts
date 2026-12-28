@@ -37,7 +37,8 @@ test('every page is listed here', async () => {
   const files = await readdir('src/app', { recursive: true });
   const found = files
     .map((file) => `/${file.replaceAll('\\', '/')}`)
-    .filter((file) => file.endsWith('/page.tsx') && !file.includes('[...missing]'))
+    // The waiting page stands in for other pages and has no address of its own.
+    .filter((file) => file.endsWith('/page.tsx') && !file.includes('[...missing]') && file !== '/waking/page.tsx')
     // A page of one record needs a number, and has its own tests.
     .filter((file) => !file.includes('[id]'))
     .map((file) => file.replace(/\/page\.tsx$/, '').replace(/\/\([^)]+\)/g, '') || '/');

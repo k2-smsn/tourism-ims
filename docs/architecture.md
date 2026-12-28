@@ -39,6 +39,16 @@ src/ui         design system. Knows no business rules.
 9. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, renews the public pages, sends
    waiting emails, forgets old visits and deletes old passport numbers and documents. Each job can run at any time and as often as wanted.
 
+### How a quiet system wakes
+
+The database sleeps when nobody works, and needs about 22 seconds to wake.
+
+- A person with a session, or with a link from an email, sees a page that says so. It opens the wanted page by itself.
+- Forms wait for the database, and say why after three seconds. Nothing has to be typed twice.
+- After 45 quiet seconds the app starts with new connections, because the old ones may be closed without a notice.
+- A change uses one connection from start to end. Asking for a second one is an error, because enough people at the same
+  moment would then wait for each other for ever.
+
 ### How money arrives
 
 Bookings and invoices do not know where money comes from. `billing` owns what is owed, and `settle` is the only way in. A

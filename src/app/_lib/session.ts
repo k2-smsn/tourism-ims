@@ -5,10 +5,10 @@ import { cache } from 'react';
 import type { Actor, Permission } from '@/modules/access';
 import { findActor, type Visitor } from '@/modules/identity';
 import { environment } from '@/platform/environment';
+import { SESSION_NAMES } from './session-name';
 
 const secure = () => environment.siteUrl.startsWith('https:');
-// A browser accepts a cookie with this prefix only from a secure page of this exact website.
-const cookieName = () => (secure() ? '__Host-islaya' : 'islaya');
+const cookieName = () => (secure() ? SESSION_NAMES.secure : SESSION_NAMES.open);
 
 export async function visitor(): Promise<Visitor> {
   const value = (await headers()).get(environment.visitorAddressHeader);

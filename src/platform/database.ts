@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { sql } from 'drizzle-orm';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
@@ -15,11 +16,24 @@ export interface Change extends Queries {
 }
 
 // The pool is kept on `globalThis`, because the development server loads this file again after every edit.
-const kept = globalThis as typeof globalThis & { islayaDatabase?: NodePgDatabase & { $client: Pool } };
+const kept = globalThis as typeof globalThis & { islayaDatabase?: NodePgDatabase & { $client: Pool }; islayaLastUse?: number };
+
+// A sleeping database needs up to half a minute to wake.
+const LONGEST_WAIT = 50_000;
+// The database closes a connection after a minute without work. A server that is paused between two requests does not
+// hear of it, and its next query would fail. So after a quiet time it starts with new connections.
+const QUIET = 45_000;
 
 function connection() {
+  const now = Date.now();
+  if (kept.islayaDatabase && now - (kept.islayaLastUse ?? now) > QUIET) {
+    // Work that is still going on keeps its connection until it is done.
+    void kept.islayaDatabase.$client.end();
+    delete kept.islayaDatabase;
+  }
+  kept.islayaLastUse = now;
   if (!kept.islayaDatabase) {
-    const pool = new Pool({ connectionString: environment.databaseUrl, max: 10 });
+    const pool = new Pool({ connectionString: environment.databaseUrl, max: 10, connectionTimeoutMillis: LONGEST_WAIT });
     // A database that restarts or goes to sleep closes connections that nobody uses. Without a listener that would stop
     // the whole app. The next query opens a new one. Only the message is logged, because the error holds the password.
     pool.on('error', (error) => console.error(`A database connection was closed. ${error.message}`));
@@ -35,6 +49,14 @@ const changing = new AsyncLocalStorage<true>();
 export function database(): Queries {
   if (changing.getStore()) throw new Error('This runs inside a change, so it has to use the connection of that change.');
   return connection();
+}
+
+// Says whether the database answers in this time. Asking also wakes it, and it goes on waking after a false.
+export async function answersWithin(milliseconds: number): Promise<boolean> {
+  const answer = connection().execute(sql`SELECT 1`).then(() => true, () => false);
+  let timer: NodeJS.Timeout | undefined;
+  const patience = new Promise<boolean>((done) => (timer = setTimeout(done, milliseconds, false)));
+  return Promise.race([answer, patience]).finally(() => clearTimeout(timer));
 }
 
 export async function closeDatabase(): Promise<void> {

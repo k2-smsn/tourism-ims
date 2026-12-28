@@ -35,7 +35,7 @@ src/ui         design system. Knows no business rules.
    same database transaction, so everything is saved or nothing is.
 7. **Outside services sit behind `src/platform`.** Changing the mail service changes one file.
 8. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, sends waiting emails, forgets
-   old visits and deletes old travel documents. Each job can run at any time and as often as wanted.
+   old visits and deletes old passport numbers and documents. Each job can run at any time and as often as wanted.
 
 ### How money arrives
 

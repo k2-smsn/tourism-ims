@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as trail from '@/modules/audit-trail';
 import { checkAuditTrail, listAuditEntries } from '@/modules/audit-trail';
 import { addCustomer, editCustomer } from '@/modules/customers';
-import { database } from '@/platform/database';
 import { attackActions } from '../support/attacks';
-import { addPerson } from '../support/world';
+import { addPerson, rows } from '../support/world';
 
 attackActions(
   'audit trail',
@@ -38,8 +37,8 @@ describe('audit trail', () => {
   it('says when an entry was changed around the system', async () => {
     const manager = await addPerson('manager');
     expect(await checkAuditTrail(manager)).toBeNull();
-    await database().execute(sql`ALTER TABLE audit_entries DISABLE TRIGGER ALL`);
-    await database().execute(sql`UPDATE audit_entries SET summary = 'Nothing happened' WHERE id = 1`);
+    await rows(sql`ALTER TABLE audit_entries DISABLE TRIGGER ALL`);
+    await rows(sql`UPDATE audit_entries SET summary = 'Nothing happened' WHERE id = 1`);
     expect(await checkAuditTrail(manager)).toMatch(/number 1 was changed/);
   });
 });

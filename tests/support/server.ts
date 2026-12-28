@@ -1,5 +1,5 @@
 import type { TestProject } from 'vitest/node';
-import { addressOf, applyChanges, startPostgres, withClient } from '../../tools/postgres';
+import { addressOf, applyChanges, password, prepareAppRole, startPostgres, withClient } from '../../tools/postgres';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -29,6 +29,7 @@ export default async function setup(project: TestProject) {
     await client.query(`CREATE DATABASE "${template}"`);
   });
   await applyChanges(addressOf(port, template));
+  await prepareAppRole(addressOf(port, template), { password });
 
   project.provide('postgresPort', port);
   project.provide('template', template);

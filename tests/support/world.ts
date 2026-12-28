@@ -5,16 +5,14 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { permissionsOf, ROLES, type Actor, type Role } from '@/modules/access';
 import { hashPassword } from '@/modules/identity/passwords';
 import { clock } from '@/platform/clock';
-import { database } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import type { Mail } from '@/platform/mail';
 import { withClient } from '../../tools/postgres';
+import { rows } from './owner';
+
+export { rows };
 
 // DATABASE
-
-export async function rows<Row = Record<string, unknown>>(query: SQL): Promise<Row[]> {
-  return (await database().execute(query)).rows as Row[];
-}
 
 export async function one<Row = Record<string, unknown>>(query: SQL): Promise<Row> {
   const [row] = await rows<Row>(query);
@@ -80,7 +78,7 @@ export async function refusalOf(work: () => Promise<unknown>): Promise<string> {
 // Runs some work while somebody else is in the middle of a change. The work has to wait for the change, and then decide
 // with what it finds afterwards. Without a lock it decides too early, every time.
 export async function whileChanging<Result>(statement: SQL, work: () => Promise<Result>): Promise<Outcome<Result>['refusal']> {
-  const answered = await withClient(process.env.DATABASE_URL ?? '', async (somebody) => {
+  const answered = await withClient(process.env.OWNER_DATABASE_URL ?? '', async (somebody) => {
     const { sql: text, params } = new PgDialect().sqlToQuery(statement);
     await somebody.query('BEGIN');
     await somebody.query(text, params);

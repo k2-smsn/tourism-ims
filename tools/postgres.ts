@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Client } from 'pg';
+import { Client, type ClientConfig } from 'pg';
 
 export const user = 'islaya';
 export const password = 'islaya';
@@ -26,12 +26,14 @@ export async function startPostgres(folder: string, port: number, flags: string[
   return server;
 }
 
-export function addressOf(port: number, name: string) {
-  return `postgres://${user}:${password}@localhost:${port}/${name}`;
+export function addressOf(port: number, name: string, who = user) {
+  return `postgres://${who}:${password}@localhost:${port}/${name}`;
 }
 
-export async function withClient<Result>(address: string, work: (client: Client) => Promise<Result>) {
-  const client = new Client({ connectionString: address });
+type Target = string | ClientConfig;
+
+export async function withClient<Result>(target: Target, work: (client: Client) => Promise<Result>) {
+  const client = new Client(target);
   await client.connect();
   try {
     return await work(client);
@@ -40,11 +42,12 @@ export async function withClient<Result>(address: string, work: (client: Client)
   }
 }
 
-const changesFolder = join(import.meta.dirname, '..', 'db', 'changes');
+const databaseFolder = join(import.meta.dirname, '..', 'db');
+const changesFolder = join(databaseFolder, 'changes');
 
 // Runs the files in `db/changes` that this database has not seen yet, in the order of their names.
-export async function applyChanges(address: string): Promise<string[]> {
-  return withClient(address, async (client) => {
+export async function applyChanges(target: Target): Promise<string[]> {
+  return withClient(target, async (client) => {
     await client.query('CREATE TABLE IF NOT EXISTS applied_changes (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
     const { rows } = await client.query<{ name: string }>('SELECT name FROM applied_changes');
     const seen = new Set(rows.map((row) => row.name));
@@ -62,5 +65,27 @@ export async function applyChanges(address: string): Promise<string[]> {
       }
     }
     return missing;
+  });
+}
+
+export const appRole = 'islaya_app';
+
+// Makes the role that the app signs in with, and gives it its rights in this database. On AWS it signs in with a token
+// and has no password.
+export async function prepareAppRole(target: Target, signIn: { password: string } | 'iam'): Promise<void> {
+  await withClient(target, async (client) => {
+    await client.query('BEGIN');
+    // A role belongs to the whole server, so two runs at the same moment take turns.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('islaya_app', 0))");
+    const { rowCount } = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [appRole]);
+    if (!rowCount) await client.query(`CREATE ROLE ${appRole} LOGIN`);
+    if (signIn === 'iam') await client.query(`GRANT rds_iam TO ${appRole}`);
+    else await client.query(`ALTER ROLE ${appRole} PASSWORD ${client.escapeLiteral(signIn.password)}`);
+    // A forgotten connection would keep the database awake, and one that stopped inside a change would also hold its
+    // locks. Both are closed after a minute.
+    await client.query(`ALTER ROLE ${appRole} SET idle_session_timeout = '60s'`);
+    await client.query(`ALTER ROLE ${appRole} SET idle_in_transaction_session_timeout = '60s'`);
+    await client.query(await readFile(join(databaseFolder, 'rights.sql'), 'utf8'));
+    await client.query('COMMIT');
   });
 }

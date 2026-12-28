@@ -57,19 +57,17 @@ describe('audit trail', () => {
     sql`TRUNCATE audit_entries`,
   ])('refuses to change or delete an entry', async (statement) => {
     await expect(database().execute(statement)).rejects.toThrow();
+    // The owner of the tables has every right, and is stopped by the table itself.
+    await expect(rows(statement)).rejects.toThrow(/Audit entries are never/);
     expect(await findTampering()).toBeNull();
   });
 
   it('finds a change made around the system', async () => {
     const around = async (statement: ReturnType<typeof sql>) => {
-      let found: string | null = null;
-      await change(async (tx) => {
-        await tx.execute(sql`ALTER TABLE audit_entries DISABLE TRIGGER USER`);
-        await tx.execute(statement);
-        await tx.execute(sql`ALTER TABLE audit_entries ENABLE TRIGGER USER`);
-      });
-      found = await findTampering();
-      return found;
+      await rows(sql`ALTER TABLE audit_entries DISABLE TRIGGER USER`);
+      await rows(statement);
+      await rows(sql`ALTER TABLE audit_entries ENABLE TRIGGER USER`);
+      return findTampering();
     };
     const [newest] = await rows<{ id: string }>(sql`SELECT max(id) AS id FROM audit_entries`);
     expect(await around(sql`DELETE FROM audit_entries WHERE id = ${newest?.id}`)).toMatch(/newest entries/);

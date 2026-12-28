@@ -12,6 +12,7 @@ test-results/
 playwright-report/
 
 infra/terraform/.terraform/
+*.tfplan
 *.tfstate
 *.tfstate.*
 *.tfvars

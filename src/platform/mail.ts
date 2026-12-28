@@ -9,9 +9,29 @@ export interface Mail {
   text: string;
 }
 
-// Writes the email to a folder, where a developer or a test can open it.
 export async function sendMail(mail: Mail): Promise<void> {
+  const from = environment.mailFrom;
+  await (from ? sendWithSes(from, mail) : writeToFolder(mail));
+}
+
+// Writes the email to a folder, where a developer or a test can open it.
+async function writeToFolder(mail: Mail): Promise<void> {
   await mkdir(environment.mailFolder, { recursive: true });
   const name = `${Date.now()}-${randomUUID()}.json`;
-  await writeFile(join(environment.mailFolder, name), JSON.stringify(mail, null, 2));
+  await writeFile(join(/* turbopackIgnore: true */ environment.mailFolder, name), JSON.stringify(mail, null, 2));
+}
+
+let client: import('@aws-sdk/client-sesv2').SESv2Client | undefined;
+
+async function sendWithSes(from: string, { to, subject, text }: Mail): Promise<void> {
+  const { SESv2Client, SendEmailCommand } = await import('@aws-sdk/client-sesv2');
+  client ??= new SESv2Client({});
+  const content = (Data: string) => ({ Data, Charset: 'UTF-8' });
+  await client.send(
+    new SendEmailCommand({
+      FromEmailAddress: from,
+      Destination: { ToAddresses: [to] },
+      Content: { Simple: { Subject: content(subject), Body: { Text: content(text) } } },
+    }),
+  );
 }

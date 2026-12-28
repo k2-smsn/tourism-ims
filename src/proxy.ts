@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { answersWithin } from '@/platform/database';
+import { cameThroughFrontDoor, SECRET_HEADER } from '@/platform/front-door';
 import { SESSION_NAMES } from './app/_lib/session-name';
 
 // The front page is static and has its own policy in `next.config.ts`. Private files bring a stricter one.
@@ -31,6 +32,9 @@ function policyWith(nonce: string): string {
 }
 
 export async function proxy(request: NextRequest) {
+  if (!(await cameThroughFrontDoor(request.headers.get(SECRET_HEADER)))) {
+    return new NextResponse('Please use the address of the website.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
   const path = request.nextUrl.pathname;
   // The waiting page asks here, and gets the answer when the database is awake.
   if (path === '/ready') {
@@ -53,4 +57,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/((?!_next/).*)'] };
+export const config = { matcher: ['/((?!_next/static/).*)'] };

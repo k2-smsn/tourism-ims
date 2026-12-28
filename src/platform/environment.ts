@@ -9,14 +9,32 @@ export const environment = {
   get databaseUrl() {
     return required('DATABASE_URL');
   },
+  // The way the database knows the app: a password inside the address, or a token of AWS that is valid for minutes.
+  get databaseSignIn(): 'password' | 'iam' {
+    const way = process.env.DATABASE_SIGN_IN || 'password';
+    if (way !== 'password' && way !== 'iam') throw new Error('DATABASE_SIGN_IN is either password or iam.');
+    return way;
+  },
   get siteUrl() {
     return required('SITE_URL').replace(/\/+$/, '');
+  },
+  // With a sender, emails are sent by Amazon SES. Without one, they are written to a folder.
+  get mailFrom() {
+    return process.env.MAIL_FROM || null;
   },
   get mailFolder() {
     return required('MAIL_FOLDER');
   },
+  // With a bucket, files are kept in Amazon S3. Without one, they are kept in a folder.
+  get fileBucket() {
+    return process.env.FILE_BUCKET || null;
+  },
   get fileFolder() {
     return required('FILE_FOLDER');
+  },
+  // On AWS, the name of the secret that CloudFront sends with every request.
+  get frontDoorSecretName() {
+    return process.env.FRONT_DOOR_SECRET_NAME || null;
   },
   get visitorAddressHeader() {
     return required('VISITOR_ADDRESS_HEADER');

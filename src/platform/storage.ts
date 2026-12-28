@@ -2,9 +2,9 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { environment } from './environment';
 
-// Keeps bytes under a key, in a folder that nobody opens directly.
+// Keeps bytes under a key, in a place that nobody opens directly: a folder, or a private bucket of Amazon S3.
 
-export interface Storage {
+interface Storage {
   save(key: string, bytes: Uint8Array): Promise<void>;
   // Returns null when nothing is kept under this key.
   load(key: string): Promise<Uint8Array<ArrayBuffer> | null>;
@@ -14,7 +14,7 @@ export interface Storage {
 // The build must not follow this path, because it would pack the whole repository into the server bundle.
 const placeOf = (key: string) => join(/* turbopackIgnore: true */ environment.fileFolder, key);
 
-export const storage: Storage = {
+const folder: Storage = {
   async save(key, bytes) {
     await mkdir(environment.fileFolder, { recursive: true });
     // Renaming replaces the old bytes in one step, so nobody reads half of the new ones.
@@ -33,4 +33,41 @@ export const storage: Storage = {
   async remove(key) {
     await rm(placeOf(key), { force: true });
   },
+};
+
+// The library is loaded with the first file, so a page without files starts sooner.
+const s3 = async () => {
+  const library = await import('@aws-sdk/client-s3');
+  client ??= new library.S3Client({});
+  return { client, ...library };
+};
+let client: import('@aws-sdk/client-s3').S3Client | undefined;
+
+const bucketNamed = (Bucket: string): Storage => ({
+  async save(Key, Body) {
+    const { client, PutObjectCommand } = await s3();
+    await client.send(new PutObjectCommand({ Bucket, Key, Body, ContentType: 'application/octet-stream' }));
+  },
+  async load(Key) {
+    const { client, GetObjectCommand, NoSuchKey } = await s3();
+    try {
+      const { Body } = await client.send(new GetObjectCommand({ Bucket, Key }));
+      return Body ? new Uint8Array(await Body.transformToByteArray()) : null;
+    } catch (error) {
+      if (error instanceof NoSuchKey) return null;
+      throw error;
+    }
+  },
+  async remove(Key) {
+    const { client, DeleteObjectCommand } = await s3();
+    await client.send(new DeleteObjectCommand({ Bucket, Key }));
+  },
+});
+
+const place = () => (environment.fileBucket ? bucketNamed(environment.fileBucket) : folder);
+
+export const storage: Storage = {
+  save: (key, bytes) => place().save(key, bytes),
+  load: (key) => place().load(key),
+  remove: (key) => place().remove(key),
 };

@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { environment } from './environment';
+import { databaseSettings } from './database-address';
 import { Refusal } from './refusal';
 
 export type Queries = Pick<NodePgDatabase, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
@@ -33,7 +33,7 @@ function connection() {
   }
   kept.islayaLastUse = now;
   if (!kept.islayaDatabase) {
-    const pool = new Pool({ connectionString: environment.databaseUrl, max: 10, connectionTimeoutMillis: LONGEST_WAIT });
+    const pool = new Pool({ ...databaseSettings(), max: 10, connectionTimeoutMillis: LONGEST_WAIT });
     // A database that restarts or goes to sleep closes connections that nobody uses. Without a listener that would stop
     // the whole app. The next query opens a new one. Only the message is logged, because the error holds the password.
     pool.on('error', (error) => console.error(`A database connection was closed. ${error.message}`));

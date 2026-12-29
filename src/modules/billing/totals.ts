@@ -2,8 +2,8 @@ import { and, eq, gte, lt } from 'drizzle-orm';
 import { endOf, startOf, today, type Day } from '@/platform/clock';
 import type { Queries } from '@/platform/database';
 import type { Centavos } from '@/platform/money';
-import { balancesOf } from './balance';
-import { invoices, payments, refunds } from './tables';
+import { withBalance } from './balance';
+import { payments, refunds } from './tables';
 
 // WHAT THE REPORTS ASK
 // These functions do not check the person. The module that asks has done that.
@@ -37,17 +37,14 @@ export interface OpenMoney {
 }
 
 export async function moneyOpen(from: Queries): Promise<OpenMoney> {
-  const rows = await from.select({ id: invoices.id, status: invoices.status }).from(invoices);
-  const balances = await balancesOf(from, rows.map((row) => row.id));
+  const day = today();
   const open: OpenMoney = { owed: 0, late: 0, waiting: 0, refunding: 0 };
-  for (const { id, status } of rows) {
-    const balance = balances.get(id);
-    if (!balance) continue;
+  for (const { invoice, balance } of await withBalance(from)) {
     open.waiting += balance.waiting;
     open.refunding += balance.refunding;
-    if (status !== 'open') continue;
+    if (invoice.status !== 'open') continue;
     open.owed += balance.owed;
-    if (balance.dueOn !== null && balance.dueOn < today()) open.late += balance.owed;
+    if (balance.dueOn !== null && balance.dueOn < day) open.late += balance.owed;
   }
   return open;
 }

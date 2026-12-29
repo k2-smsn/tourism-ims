@@ -1,10 +1,11 @@
-import { inArray } from 'drizzle-orm';
+import { eq, inArray, sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Day } from '@/platform/clock';
 import type { Queries } from '@/platform/database';
 import type { Centavos } from '@/platform/money';
 import { invoices, lines, payments, refunds, type Invoice } from './tables';
 
-export interface Balance {
+interface Sums {
   total: Centavos;
   // Money that arrived.
   paid: Centavos;
@@ -14,38 +15,69 @@ export interface Balance {
   refunded: Centavos;
   // Money that still has to go back.
   refunding: Centavos;
+}
+
+export interface Balance extends Sums {
   owed: Centavos;
   // The down payment is there, so the trip can be confirmed.
   covered: boolean;
   dueOn: Day | null;
 }
 
-const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
-
 // The one place that says what is owed.
+function balanceFrom(invoice: Invoice, sums: Sums): Balance {
+  const { total, paid, refunded, refunding } = sums;
+  const kept = paid - refunded - refunding;
+  const owed = Math.max(0, total - kept);
+  const covered = kept >= Math.min(invoice.downPayment, total);
+  return { ...sums, owed, covered, dueOn: owed === 0 ? null : covered ? invoice.balanceDueOn : invoice.firstDueOn };
+}
+
+const sumOf = (amount: AnyPgColumn, which: SQL = sql`true`) => sql`coalesce(sum(${amount}) FILTER (WHERE ${which}), 0)`.mapWith(Number);
+
+// Reads invoices with their balances. The database adds up, so it takes one question for any number of them.
+export async function withBalance(from: Queries, which?: SQL): Promise<{ invoice: Invoice; balance: Balance }[]> {
+  const price = from
+    .select({ total: sumOf(lines.amount).as('total') })
+    .from(lines)
+    .where(eq(lines.invoiceId, invoices.id))
+    .as('price');
+  const money = from
+    .select({
+      paid: sumOf(payments.amount, eq(payments.status, 'settled')).as('paid'),
+      waiting: sumOf(payments.amount, eq(payments.status, 'waiting')).as('waiting'),
+      waitingCount: sql`count(*) FILTER (WHERE ${eq(payments.status, 'waiting')})`.mapWith(Number).as('waiting_count'),
+    })
+    .from(payments)
+    .where(eq(payments.invoiceId, invoices.id))
+    .as('money');
+  const back = from
+    .select({
+      refunded: sumOf(refunds.amount, eq(refunds.status, 'released')).as('refunded'),
+      refunding: sumOf(refunds.amount, eq(refunds.status, 'pending')).as('refunding'),
+    })
+    .from(refunds)
+    .where(eq(refunds.invoiceId, invoices.id))
+    .as('back');
+  const rows = await from
+    .select({
+      invoice: invoices,
+      sums: {
+        total: price.total, paid: money.paid, waiting: money.waiting, waitingCount: money.waitingCount,
+        refunded: back.refunded, refunding: back.refunding,
+      },
+    })
+    .from(invoices)
+    .innerJoinLateral(price, sql`true`)
+    .innerJoinLateral(money, sql`true`)
+    .innerJoinLateral(back, sql`true`)
+    .where(which);
+  return rows.map(({ invoice, sums }) => ({ invoice, balance: balanceFrom(invoice, sums) }));
+}
+
 export async function balancesOf(from: Queries, ids: number[]): Promise<Map<number, Balance>> {
   if (ids.length === 0) return new Map();
-  const found = await from.select().from(invoices).where(inArray(invoices.id, ids));
-  const allLines = await from.select().from(lines).where(inArray(lines.invoiceId, ids));
-  const allPayments = await from.select().from(payments).where(inArray(payments.invoiceId, ids));
-  const allRefunds = await from.select().from(refunds).where(inArray(refunds.invoiceId, ids));
-
-  const balance = (invoice: Invoice): Balance => {
-    const own = <Row extends { invoiceId: number }>(rows: Row[]) => rows.filter((row) => row.invoiceId === invoice.id);
-    const waiting = own(allPayments).filter(({ status }) => status === 'waiting');
-    const total = sum(own(allLines));
-    const paid = sum(own(allPayments).filter(({ status }) => status === 'settled'));
-    const refunded = sum(own(allRefunds).filter(({ status }) => status === 'released'));
-    const refunding = sum(own(allRefunds).filter(({ status }) => status === 'pending'));
-    const kept = paid - refunded - refunding;
-    const owed = Math.max(0, total - kept);
-    const covered = kept >= Math.min(invoice.downPayment, total);
-    return {
-      total, paid, waiting: sum(waiting), waitingCount: waiting.length, refunded, refunding, owed, covered,
-      dueOn: owed === 0 ? null : covered ? invoice.balanceDueOn : invoice.firstDueOn,
-    };
-  };
-  return new Map(found.map((invoice) => [invoice.id, balance(invoice)]));
+  return new Map((await withBalance(from, inArray(invoices.id, ids))).map(({ invoice, balance }) => [invoice.id, balance]));
 }
 
 export async function balanceOf(from: Queries, id: number): Promise<Balance> {

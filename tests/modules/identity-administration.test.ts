@@ -61,7 +61,7 @@ attackActions(
   [
     'accountNames', 'closedAccounts', 'lockStaffMember', 'staffMembers',
     'changePassword', 'choosePassword', 'findActor', 'findLink', 'finishSignUp', 'forgetOldVisits', 'inviteFirstAdministrator',
-    'readOwnAccount', 'renameAccount', 'requestPasswordLink', 'requestSignUp', 'signIn', 'signOut',
+    'readOwnAccount', 'rememberBrowser', 'renameAccount', 'requestPasswordLink', 'requestSignUp', 'signIn', 'signOut',
   ],
 );
 

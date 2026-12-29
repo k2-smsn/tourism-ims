@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { hashOf } from '../../src/modules/identity/codes';
 import { addPerson, expect, hold, linkIn, mailTo, PASSWORD, query, replay, signInAs, test } from './world';
 
 const freshEmail = () => `guest.${crypto.randomUUID().slice(0, 8)}@islaya.example`;
@@ -62,6 +63,42 @@ test('a forgotten password is replaced once', async ({ page }) => {
   await expect(page.getByText('Your new password is saved')).toBeVisible();
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+});
+
+test('wrong passwords of a stranger do not lock out a browser that is known', async ({ page, context, browser }) => {
+  const person = await addPerson('customer');
+  const useUpAttempts = () =>
+    query("INSERT INTO attempts (kind, email_hash, address) SELECT 'password', $1, '198.51.100.9' FROM generate_series(1, 5)", [hashOf(person.email)]);
+  const signOut = () => context.clearCookies({ name: 'islaya' });
+  await signIn(page, person.email);
+  await expect(page.getByRole('heading', { name: 'My trips' })).toBeVisible();
+  const known = (await context.cookies()).find(({ name }) => name === 'islaya-browser');
+  expect(known).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
+
+  await signOut();
+  await useUpAttempts();
+  const elsewhere = await (await browser.newContext({ baseURL: new URL(page.url()).origin })).newPage();
+  await signIn(elsewhere, person.email);
+  await expect(elsewhere.getByRole('alert').filter({ hasText: /Too many attempts/ })).toBeVisible();
+  await signIn(page, person.email);
+  await expect(page.getByRole('heading', { name: 'My trips' })).toBeVisible();
+
+  // The way in for a new browser is a new password, and the stranger cannot close it again.
+  await elsewhere.goto('/forgot-password');
+  await elsewhere.getByLabel('Email').fill(person.email);
+  await elsewhere.getByRole('button', { name: 'Send me the link' }).click();
+  await expect(elsewhere.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await elsewhere.goto(linkIn((await mailTo(person.email)).text));
+  await elsewhere.getByLabel('New password', { exact: true }).fill('Lantern2027');
+  await elsewhere.getByRole('button', { name: 'Save password' }).click();
+  await expect(elsewhere.getByText('Your new password is saved')).toBeVisible();
+  await useUpAttempts();
+  await signIn(elsewhere, person.email, 'Lantern2027');
+  await expect(elsewhere.getByRole('heading', { name: 'My trips' })).toBeVisible();
+  await elsewhere.context().close();
+  await signOut();
+  await signIn(page, person.email, 'Lantern2027');
+  await expect(page.getByRole('alert').filter({ hasText: /Too many attempts/ })).toBeVisible();
 });
 
 test('an administrator invites, closes and opens an account @phone', async ({ page, context }) => {

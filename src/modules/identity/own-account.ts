@@ -4,6 +4,7 @@ import { record } from '@/modules/audit';
 import { change, database, type Change } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
 import { countAttempt, forgetPasswordAttempts } from './attempts';
+import { countedAs } from './browsers';
 import { closeLinks } from './links';
 import { hashPassword, passwordFits, readNewPassword, readPassword } from './passwords';
 import { closeSessions } from './sessions';
@@ -25,15 +26,17 @@ export async function changePassword(
   actor: Actor,
   sessionCode: string,
   input: { current: unknown; password: unknown },
+  browser?: string,
 ): Promise<void> {
   const current = readPassword(input.current, 'current');
   const password = readNewPassword(input.password);
   if (current === password) throw new Refusal('Choose a password that is different from the current one.', 'password');
 
   const { email } = await readOwnAccount(actor);
-  // Guessing here counts like guessing at the sign-in page, so an open session is no way around the limit.
-  await countAttempt('password', email, actor.address ?? 'unknown');
   const [seen] = await database().select().from(accounts).where(eq(accounts.id, actor.accountId));
+  // Guessing here counts like guessing at the sign-in page, so an open session is no way around the limit.
+  const counted = await countedAs({ address: actor.address ?? 'unknown', browser }, email, seen);
+  await countAttempt('password', counted.email, counted.address);
   if (!(await passwordFits(current, seen?.passwordHash))) {
     throw new Refusal('Your current password is incorrect.', 'current');
   }
@@ -54,5 +57,5 @@ export async function changePassword(
       summary: `${account.name} changed their password`,
     });
   });
-  await forgetPasswordAttempts(email);
+  await forgetPasswordAttempts(counted.email);
 }

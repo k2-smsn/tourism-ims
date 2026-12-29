@@ -6,6 +6,7 @@ import { readEmail } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
 import { hasSeal } from '@/platform/seal';
 import { countAttempt, forgetPasswordAttempts } from './attempts';
+import { countedAs } from './browsers';
 import { hashOf, newCode } from './codes';
 import { passwordFits, readPassword } from './passwords';
 import { accounts, sessions } from './tables';
@@ -17,9 +18,10 @@ const LONGEST_HOURS = 12;
 // Says in a query that a session opens nothing any more.
 export const isOver = sql`(${sessions.lastSeenAt} <= now() - make_interval(mins => ${IDLE_MINUTES}) OR ${sessions.createdAt} <= now() - make_interval(hours => ${LONGEST_HOURS}))`;
 
-// Somebody who is not signed in. Only their internet address is known.
+// Somebody who is not signed in. Their internet address is known, and what their browser got at earlier sign-ins.
 export interface Visitor {
   address: string;
+  browser?: string;
 }
 
 export const visitorPerson = (visitor: Visitor) => ({
@@ -46,9 +48,10 @@ export async function openSession(tx: Change, account: typeof accounts.$inferSel
 export async function signIn(visitor: Visitor, input: { email: unknown; password: unknown }): Promise<string> {
   const email = readEmail(input.email);
   const password = readPassword(input.password, 'password');
-  await countAttempt('password', email, visitor.address);
-
   const [found] = await database().select().from(accounts).where(eq(accounts.email, email));
+  const counted = await countedAs(visitor, email, found);
+  await countAttempt('password', counted.email, counted.address);
+
   if (!(await passwordFits(password, found?.passwordHash)) || !found) {
     await change(async (tx) =>
       record(tx, visitorPerson(visitor), {
@@ -60,7 +63,7 @@ export async function signIn(visitor: Visitor, input: { email: unknown; password
     );
     throw new Refusal('The email or password is incorrect.');
   }
-  await forgetPasswordAttempts(email);
+  await forgetPasswordAttempts(counted.email);
 
   return change(async (tx) => {
     const [account] = await tx.select().from(accounts).where(eq(accounts.id, found.id)).for('update');

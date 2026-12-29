@@ -187,13 +187,13 @@ export async function finishSignUp(
 }
 
 // Sets the first password of an invited person, or a new one for somebody who forgot it. It does not sign in, and it
-// signs out every device, because the old password may have been known to somebody else.
-export async function choosePassword(visitor: Visitor, input: { link: unknown; password: unknown }): Promise<void> {
+// signs out every device, because the old password may have been known to somebody else. Returns the number of the account.
+export async function choosePassword(visitor: Visitor, input: { link: unknown; password: unknown }): Promise<number> {
   const password = readNewPassword(input.password);
   const email = await findLink('choose_password', input.link);
   if (!email) throw new Refusal(expired);
 
-  await change(async (tx) => {
+  const accountId = await change(async (tx) => {
     // The account is locked before its link, in the same order as when an administrator closes the account.
     const [account] = await tx.select().from(accounts).where(eq(accounts.email, email)).for('update');
     await takeLink(tx, 'choose_password', input.link);
@@ -213,7 +213,9 @@ export async function choosePassword(visitor: Visitor, input: { link: unknown; p
         after: { status: 'active' },
       },
     );
+    return account.id;
   });
-  if (email) await forgetPasswordAttempts(email);
+  await forgetPasswordAttempts(email);
+  return accountId;
 }
 

@@ -30,7 +30,8 @@ export function networkOf(address: string): string {
 }
 
 // Counts an attempt before it is carried out, so attempts sent at the same moment are all counted. It treats an
-// unknown email like a known one, so the limit does not tell which emails have an account.
+// unknown email like a known one, so the limit does not tell which emails have an account. A browser that is known stands
+// in for both the email and the address, see `browsers.ts`.
 export async function countAttempt(kind: keyof typeof limits, email: string, visitorAddress: string): Promise<void> {
   const { minutes, perEmail, perAddress } = limits[kind];
   const emailHash = hashOf(email);

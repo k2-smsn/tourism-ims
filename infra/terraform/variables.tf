@@ -16,7 +16,7 @@ variable "profile" {
 }
 
 variable "alert_email" {
-  description = "Who hears about the budget."
+  description = "Who hears about the budget and about work of the clock that failed."
   type        = string
 }
 

@@ -11,7 +11,7 @@ import {
 import { database } from '@/platform/database';
 import { attackActions, fitsName, fitsText } from '../support/attacks';
 import { addBooking, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO } from '../support/shop';
-import { addPerson, daysLater, one, outcomeOf, refusalOf, whileChanging, type TestPerson } from '../support/world';
+import { addPerson, daysLater, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
 const staff = () => (desk ??= addPerson('travel_staff'));
@@ -163,6 +163,21 @@ describe('travelers', () => {
     ]) {
       expect(await refusalOf(work)).toMatch(/has an account/);
     }
+  });
+
+  it('are entered by staff while the account of the customer is closed', async () => {
+    const customer = await addPerson('customer');
+    const { bookingId, travelerId } = await listed(customer);
+    const set = (status: string) => rows(sql`UPDATE accounts SET status = ${status} WHERE id = ${customer.accountId}`);
+    await set('inactive');
+    await addTraveler(await staff(), { ...details, bookingId });
+    await editTraveler(await staff(), { ...details, travelerId, name: 'Lia Reyes' });
+    await sendDocument(await staff(), { travelerId, kind: 'passport', file: PHOTO });
+    await removeTraveler(await staff(), { travelerId });
+    expect(await listTravelers(await staff(), bookingId)).toHaveLength(1);
+    await set('active');
+    expect(await refusalOf(async () => addTraveler(await staff(), { ...details, bookingId }))).toMatch(/has an account/);
+    await addTraveler(customer, { ...details, bookingId });
   });
 
   it('stay as they are when the trip has started or was cancelled', async () => {

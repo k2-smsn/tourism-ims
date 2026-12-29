@@ -24,6 +24,14 @@ export async function staffMembers(from: Queries, roles: readonly Role[] = STAFF
     .orderBy(asc(accounts.name), asc(accounts.id));
 }
 
+// Which of these accounts are closed.
+export async function closedAccounts(from: Queries, ids: (number | null)[]): Promise<Set<number>> {
+  const known = ids.filter((id) => id !== null);
+  if (known.length === 0) return new Set();
+  const rows = await from.select({ id: accounts.id }).from(accounts).where(and(inArray(accounts.id, known), eq(accounts.status, 'inactive')));
+  return new Set(rows.map((row) => row.id));
+}
+
 export async function accountNames(from: Queries, ids: (number | null)[]): Promise<Map<number, string>> {
   const known = ids.filter((id) => id !== null);
   if (known.length === 0) return new Map();

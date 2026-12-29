@@ -100,13 +100,14 @@ export async function sendQuotation(actor: Actor, input: { quotationId: unknown;
   });
 }
 
-// Finds out for whom somebody answers. Customers answer for themselves, and staff only for customers without an account.
-async function lockToAnswer(tx: Change, actor: Actor, id: number): Promise<Quotation & { byStaff: boolean; hasAccount: boolean }> {
+// Finds out for whom somebody answers. Customers answer for themselves, and staff accept only for somebody who cannot do it
+// online.
+async function lockToAnswer(tx: Change, actor: Actor, id: number): Promise<Quotation & { byStaff: boolean; online: boolean }> {
   const quotation = await lockQuotation(tx, id);
   const byStaff = actor.permissions.has('quotations.manage');
   if (!byStaff && (await customerOf(tx, actor)).id !== quotation.customerId) throw new Refusal('That quotation does not exist.');
   const customer = (await customersByIds(tx, [quotation.customerId])).get(quotation.customerId);
-  return { ...quotation, byStaff, hasAccount: customer?.accountId !== null };
+  return { ...quotation, byStaff, online: customer?.online !== false };
 }
 
 export async function acceptQuotation(actor: Actor, input: { quotationId: unknown }): Promise<number> {
@@ -114,7 +115,7 @@ export async function acceptQuotation(actor: Actor, input: { quotationId: unknow
   const id = readId(input.quotationId, 'a quotation');
   return change(async (tx) => {
     const quotation = await lockToAnswer(tx, actor, id);
-    if (quotation.byStaff && quotation.hasAccount) throw new Refusal('This customer has an account and accepts the price there.');
+    if (quotation.byStaff && quotation.online) throw new Refusal('This customer has an account and accepts the price there.');
     if (stateOf(quotation) !== 'sent' || quotation.amount === null) {
       throw new Refusal(quotation.status === 'sent' ? 'This price is no longer valid. Ask for a new one.' : 'There is no price yet.');
     }

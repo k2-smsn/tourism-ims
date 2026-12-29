@@ -6,6 +6,7 @@ import { change, database, isDuplicate } from '@/platform/database';
 import { optional, readEmail, readId, readLines, readPersonName, readPhone, readText } from '@/platform/input';
 import { containing, pageOf, type Pages } from '@/platform/lists';
 import { Refusal } from '@/platform/refusal';
+import { withOnline } from './lookup';
 import { customers, type Customer } from './tables';
 
 // READING
@@ -26,13 +27,13 @@ export async function listCustomers(
     .orderBy(asc(customers.name), asc(customers.id))
     .limit(limit)
     .offset(offset);
-  return { customers: rows, ...place };
+  return { customers: await withOnline(database(), rows), ...place };
 }
 
 export async function findCustomer(actor: Actor, customerId: unknown): Promise<Customer | null> {
   requirePermission(actor, 'customers.view');
-  const [customer] = await database().select().from(customers).where(eq(customers.id, readId(customerId, 'a customer')));
-  return customer ?? null;
+  const rows = await database().select().from(customers).where(eq(customers.id, readId(customerId, 'a customer')));
+  return (await withOnline(database(), rows))[0] ?? null;
 }
 
 // CHANGING

@@ -8,7 +8,7 @@ import { database } from '@/platform/database';
 import { LARGEST_FILE, openFile } from '@/platform/files';
 import { attackActions, fitsText } from '../support/attacks';
 import { accountant, addBooking, addWalkIn, PHOTO, sendPayment, statusOf, type TestTrip } from '../support/shop';
-import { addPerson, one, outcomeOf, refusalOf, whileChanging, type TestPerson } from '../support/world';
+import { addPerson, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let number = 0;
 const details = () => ({ amount: '6,000', reference: `Transfer ${(number += 1)}`, file: PHOTO });
@@ -68,6 +68,17 @@ describe('sending a payment', () => {
       expect(await proofsOfInvoice(person, trip.invoiceId)).toEqual([]);
     }
     expect((await proofsOfInvoice(trip.customer, trip.invoiceId)).length).toBeGreaterThan(0);
+  });
+
+  it('is done by staff while the account of the customer is closed', async () => {
+    const trip = await addBooking();
+    const person = await addPerson('travel_staff');
+    const set = (status: string) => rows(sql`UPDATE accounts SET status = ${status} WHERE id = ${trip.customer.accountId}`);
+    await set('inactive');
+    await sendProof(person, { ...details(), invoiceId: trip.invoiceId });
+    expect(await proofsOfInvoice(person, trip.invoiceId)).toHaveLength(1);
+    await set('active');
+    expect(await refusalOf(() => sendProof(person, { ...details(), invoiceId: trip.invoiceId }))).toMatch(/does not exist/);
   });
 
   it('leaves no file behind when it is refused', async () => {

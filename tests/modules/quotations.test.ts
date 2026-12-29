@@ -10,7 +10,7 @@ import {
 } from '@/modules/quotations';
 import { attackActions, fitsText, madeUpId } from '../support/attacks';
 import { addTrip, comingDay, manager } from '../support/shop';
-import { addPerson, daysLater, one, outcomeOf, refusalOf, whileChanging, type TestPerson } from '../support/world';
+import { addPerson, daysLater, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
 const staff = () => (desk ??= addPerson('travel_staff'));
@@ -182,6 +182,14 @@ describe('a price', () => {
   it('is never accepted by staff for somebody with an account', async () => {
     const quotationId = await sent(await addPerson('customer'));
     expect(await refusalOf(async () => acceptQuotation(await staff(), { quotationId }))).toMatch(/has an account/);
+  });
+
+  it('is accepted by staff while the account of the customer is closed', async () => {
+    const customer = await addPerson('customer');
+    const quotationId = await sent(customer);
+    await rows(sql`UPDATE accounts SET status = 'inactive' WHERE id = ${customer.accountId}`);
+    await acceptQuotation(await staff(), { quotationId });
+    expect(await listOwnTrips(customer)).toHaveLength(1);
   });
 
   it('is declined by staff only with a reason, and by the customer also without', async () => {

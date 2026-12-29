@@ -131,6 +131,19 @@ describe('customers', () => {
     expect(String(rows[0]?.changes)).toContain('0900 000 1111');
   });
 
+  it('are online only with an account that is open, and keep their email either way', async () => {
+    const staff = await addPerson('travel_staff');
+    const [open, closed] = [await addPerson('customer'), await addPerson('customer', 'inactive')];
+    const walkIn = await addOne();
+    const ids = [open.customerId, closed.customerId, walkIn];
+    const asked = await customersByIds(database(), ids);
+    expect(ids.map((id) => asked.get(id)?.online)).toEqual([true, false, false]);
+    expect(await Promise.all(ids.map(async (id) => (await findCustomer(staff, id))?.online))).toEqual([true, false, false]);
+    const listed = (await listCustomers(staff, { search: closed.email })).customers;
+    expect(listed.map(({ id, online }) => [id, online])).toEqual([[closed.customerId, false]]);
+    expect(await refusalOf(() => editCustomer(staff, { ...details(), customerId: closed.customerId }))).toMatch(/stays as it is/);
+  });
+
   it('can be asked for by other modules', async () => {
     const customer = await addPerson('customer');
     expect((await customerOf(database(), customer)).id).toBe(customer.customerId);

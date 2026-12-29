@@ -117,8 +117,8 @@ function QuotationDetail({ actor, quotation }: { actor: Actor; quotation: Quotat
             <Field name="amount" label={`Price for all ${plural(quotation.people, 'person', 'people')}, in pesos`} inputMode="decimal" defaultValue={amount === null ? '' : (amount / 100).toFixed(2)} required />
             <TextArea name="plan" label="The plan" hint="What is included, day by day." defaultValue={plan ?? ''} required maxLength={4000} rows={8} />
           </Sheet>
-          {state === 'sent' && amount !== null && customer.accountId === null && (
-            <Sheet open="Customer accepts" look="quiet" size="small" title={`${customer.name} accepts ${showMoney(amount)}?`} intro="This customer has no account, so you accept the price for them. The trip is booked now." action={acceptQuotationAction} submit="Book the trip">
+          {state === 'sent' && amount !== null && !customer.online && (
+            <Sheet open="Customer accepts" look="quiet" size="small" title={`${customer.name} accepts ${showMoney(amount)}?`} intro="This customer cannot do it online, so you accept the price for them. The trip is booked now." action={acceptQuotationAction} submit="Book the trip">
               {hidden}
             </Sheet>
           )}

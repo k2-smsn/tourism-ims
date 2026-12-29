@@ -12,4 +12,10 @@ export const customers = pgTable('customers', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type Customer = typeof customers.$inferSelect;
+export type CustomerRow = typeof customers.$inferSelect;
+
+export interface Customer extends CustomerRow {
+  // Has an account that is open, and so sends payments, travelers and answers there. Staff do this only for somebody who
+  // is not online.
+  online: boolean;
+}

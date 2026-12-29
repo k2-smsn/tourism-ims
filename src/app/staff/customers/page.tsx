@@ -78,7 +78,7 @@ function CustomerFields({ customer }: { customer?: Customer }) {
         autoComplete="off"
         defaultValue={customer?.email ?? ''}
         readOnly={Boolean(customer?.accountId)}
-        hint={customer?.accountId ? 'They sign in with it, so it stays as it is.' : undefined}
+        hint={customer?.accountId ? 'It belongs to their account, so it stays as it is.' : undefined}
         maxLength={150}
       />
       <Field name="phone" label="Phone" type="tel" autoComplete="off" defaultValue={customer?.phone ?? ''} maxLength={20} />
@@ -106,7 +106,7 @@ function CustomerDetail({ customer, manages, books, receives }: { customer: Cust
             { label: 'Email', value: customer.email ?? 'Not given' },
             { label: 'Phone', value: customer.phone ?? 'Not given' },
             { label: 'Address', value: customer.address ?? 'Not given' },
-            { label: 'Account', value: customer.accountId ? 'Signs in online' : 'None yet' },
+            { label: 'Account', value: customer.online ? 'Signs in online' : customer.accountId ? 'Closed, so travel staff act for them' : 'None yet' },
             { label: 'Customer since', value: showDay(customer.createdAt) },
           ]}
         />

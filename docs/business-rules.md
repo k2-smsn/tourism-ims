@@ -82,8 +82,10 @@ else is **Needs work**.
   task is open. For a scheduled tour, the guide finishes the departure first. A completed order completes the booking.
 - A reservation is done with the name of a supplier and their reference. A skipped task needs a reason.
 - Changing the name, birthdate or passport of a traveler sends verified documents back for a check.
-- Customers enter travelers and send documents themselves, until the trip starts. Staff do it only for a customer without
-  an account. A new file replaces one that is waiting or was rejected, and the old one is deleted.
+- Customers enter travelers and send documents themselves, until the trip starts. A new file replaces one that is waiting or
+  was rejected, and the old one is deleted.
+- Travel staff enter travelers, send documents and payments, and accept a price only for a customer who cannot do it
+  online, because there is no account or it is closed. When the account is opened again, the customer does it again.
 - Passport numbers and the files of IDs, passports and visas are deleted 30 days after the last day of the trip, or 30
   days after it was cancelled. Names, birthdates, contacts and payment proofs stay.
 - An ID or passport opens only for the customer and the travel staff who work on the trip. A guide sees the names, special
@@ -113,8 +115,8 @@ else is **Needs work**.
 ## Messages
 
 - A customer hears of every answer and every change to their trip, in the app and by email. Staff read theirs in the app.
-- Nobody gets a message about something they did themselves. A customer without an account gets the email only. Without an
-  email, the person who works on the trip is asked to call.
+- Nobody gets a message about something they did themselves. A customer without an account gets the email only, and an email to
+  somebody without an open account has no link. Without an email, the person who works on the trip is asked to call.
 - Work that any colleague can take is a number in the menu, and not a message to all of them.
 - A reminder of what the customer still has to do comes seven days before, the day before, and once when it is late.
 - The manager sends announcements to customers, staff or everybody. They are not emailed.

@@ -13,7 +13,7 @@ import { documentNames, proofStates } from '../_lib/labels';
 import { addTravelerAction, checkDocumentAction, editTravelerAction, removeTravelerAction, sendDocumentAction } from './traveler-actions';
 
 interface Rights {
-  // May enter details and send files. This is the customer, or staff for somebody without an account.
+  // May enter details and send files. This is the customer, or staff for somebody who cannot do it online.
   enters: boolean;
   checks: boolean;
 }
@@ -35,7 +35,7 @@ export async function TravelersPanel({ actor, booking }: { actor: Actor; booking
   }
   const active = isActive(booking);
   const rights: Rights = {
-    enters: active && booking.startsOn > today() && (own || booking.customer.accountId === null),
+    enters: active && booking.startsOn > today() && (own || !booking.customer.online),
     checks: active && actor.permissions.has('travelers.check'),
   };
   const needed = booking.service.documents;

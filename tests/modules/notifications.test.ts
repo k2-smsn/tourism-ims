@@ -195,6 +195,22 @@ describe('staff hear', () => {
   });
 });
 
+describe('somebody whose account is closed', () => {
+  it('gets the email without a link to a page they cannot open', async () => {
+    const trip = await addBooking();
+    const confirm = async (bookingId: number) => {
+      await clearMails();
+      await confirmBooking(await staff(), { bookingId, reason: 'Trusted' });
+      return (await mails())[0];
+    };
+    await rows(sql`UPDATE accounts SET status = 'inactive' WHERE id = ${trip.customer.accountId}`);
+    const mail = await confirm(trip.bookingId);
+    expect(mail).toMatchObject({ to: trip.customer.email });
+    expect(mail?.text).not.toContain('my-trips');
+    expect((await confirm((await addBooking()).bookingId))?.text).toContain('my-trips');
+  });
+});
+
 describe('somebody without an account', () => {
   it('gets an email without a link to a page they cannot open', async () => {
     const customerId = await addCustomer(await staff(), { name: 'Rosa Dizon', email: 'rosa@travelers.example', phone: '', address: '', note: '' });

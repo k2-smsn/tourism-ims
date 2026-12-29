@@ -6,4 +6,4 @@ export { forgetOldVisits } from './cleaning';
 export { choosePassword, findLink, finishSignUp, requestPasswordLink, requestSignUp } from './links';
 export { changePassword, readOwnAccount, renameAccount } from './own-account';
 export { findActor, signIn, signOut, type Visitor } from './sessions';
-export { accountNames, lockStaffMember, staffMembers, type StaffMember } from './staff';
+export { accountNames, closedAccounts, lockStaffMember, staffMembers, type StaffMember } from './staff';

@@ -97,7 +97,7 @@ async function BookingDetail({ actor, booking, requests }: { actor: Actor; booki
   const active = isActive(booking);
   const manages = active && actor.permissions.has('bookings.manage');
   // Staff send a payment only for somebody who cannot do it online.
-  const sends = active && customer.accountId === null && actor.permissions.has('payments.send');
+  const sends = active && !customer.online && actor.permissions.has('payments.send');
   const invoice = sends ? await findInvoice(actor, booking.invoiceId) : null;
   const { rescheduleFee } = await readSettings();
   const readiness = await readinessOf(actor, booking.id);

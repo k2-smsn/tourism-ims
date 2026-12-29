@@ -16,10 +16,10 @@ const OLDEST = 120 * 366;
 const LONGEST_PASSPORT = 11 * 366;
 
 // Holds the trip and makes sure that this person may enter details for it now. Customers enter their own. Staff do it
-// only for a customer without an account.
+// only for a customer who cannot do it online.
 async function lockTrip(tx: Change, actor: Actor, bookingId: number): Promise<BookingView> {
   const trip = await tripFor(tx, actor, bookingId);
-  if (!actor.permissions.has('trips.own') && trip.customer.accountId !== null) {
+  if (!actor.permissions.has('trips.own') && trip.customer.online) {
     throw new Refusal('This customer has an account and enters the details there.');
   }
   const booking = await lockBooking(tx, bookingId);

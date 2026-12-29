@@ -58,10 +58,10 @@ export async function waitingProofs(from: Queries): Promise<number> {
   return found?.total ?? 0;
 }
 
-// A customer owns the proofs of their own invoices. Travel staff send one only for a customer without an account.
+// A customer owns the proofs of their own invoices. Travel staff send one only for a customer who cannot do it online.
 async function belongsTo(from: Queries, actor: Actor, customerId: number): Promise<boolean> {
   const customer = (await customersByIds(from, [customerId])).get(customerId);
-  return actor.role === 'customer' ? customer?.accountId === actor.accountId : customer?.accountId === null;
+  return actor.role === 'customer' ? customer?.accountId === actor.accountId : customer?.online === false;
 }
 
 export async function proofsOfInvoice(actor: Actor, invoiceId: unknown): Promise<Proof[]> {

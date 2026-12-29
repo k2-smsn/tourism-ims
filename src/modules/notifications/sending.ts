@@ -38,11 +38,12 @@ export async function tellStaff(tx: Change, accountIds: number[], message: Messa
   return save(tx, accountIds.map((accountId) => ({ accountId, email: null })), message);
 }
 
-// Customers get an email too. When somebody cannot be reached in either way, the staff who know the trip call them.
-// Travel staff who make a change themselves do that without being asked.
+// Customers get an email too. Somebody whose account is closed gets no link, because they cannot open the page. When
+// somebody cannot be reached in either way, the staff who know the trip call them. Travel staff who make a change
+// themselves do that without being asked.
 export async function tellCustomer(tx: Change, who: Person, customer: Customer, message: Message, bookingId?: number): Promise<number> {
-  const { accountId, email, name, phone } = customer;
-  if (accountId !== null || email !== null) return save(tx, [{ accountId, email }], message);
+  const { accountId, email, name, phone, online } = customer;
+  if (accountId !== null || email !== null) return save(tx, [{ accountId, email }], online ? message : { ...message, path: undefined });
   if (who.role === 'travel_staff') return 0;
   const order = bookingId ? (await ordersOfBookings(tx, [bookingId])).get(bookingId) : undefined;
   const everybody = await staffMembers(tx, ['travel_staff']);

@@ -125,7 +125,7 @@ const writers = {
   },
   'group informed': async (tx, who, { departureId, author, text }) => {
     for (const booking of await bookingsOfDepartures(tx, [departureId])) {
-      if (booking.status === 'confirmed') await tellTraveler(tx, who, booking, { title: `${author} wrote to your group: ${booking.service.name}`, text });
+      if (booking.status === 'confirmed') await tellTraveler(tx, who, booking, { title: `${author} wrote about ${booking.service.name}`, text });
     }
   },
   'departure cancelled': async (tx, who, { departureId, reason }) => {

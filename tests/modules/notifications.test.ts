@@ -148,7 +148,7 @@ describe('a customer hears', () => {
     const [going, unpaid] = [await addBooking({ departureId }), await addBooking({ departureId })];
     await pay(going, '20,000');
     expect(await heard(() => informGroup(guide, { departureId, text: 'Bring a hat' }))).toEqual([
-      [going.customer.accountId, `${guide.name} wrote to your group: TRIP`],
+      [going.customer.accountId, `${guide.name} wrote about TRIP`],
     ]);
     expect(await heard(() => cancelOwnTrip(unpaid.customer, { bookingId: unpaid.bookingId }))).toEqual([]);
     const all = await heard(async () => cancelDeparture(await manager(), { departureId, reason: 'Storm' }));
@@ -156,6 +156,22 @@ describe('a customer hears', () => {
       [going.customer.accountId, 'Your trip was cancelled: TRIP'],
       [guide.accountId, 'A tour you guide was cancelled'],
     ]);
+  });
+});
+
+describe('the longest names', () => {
+  it('fit in every message about a trip', async () => {
+    const guide = await addPerson('tour_guide');
+    await rows(sql`UPDATE accounts SET name = ${'G'.repeat(80)} WHERE id = ${guide.accountId}`);
+    const serviceId = await addTrip('scheduled', { name: 'T'.repeat(100), documents: ['id'] });
+    const departureId = await addTour({ guide, serviceId });
+    const trip = await addBooking({ departureId });
+    await pay(trip, '20,000');
+    await informGroup({ ...guide, name: 'G'.repeat(80) }, { departureId, text: 'Bring a hat' });
+    await cancelDeparture(await manager(), { departureId, reason: 'Storm' });
+    const { messages } = await listMessages(trip.customer, {});
+    expect(messages.map(({ title }) => title.length)).toHaveLength(4);
+    expect(messages.some(({ title }) => title.startsWith('G'.repeat(80)) && title.endsWith('T'.repeat(100)))).toBe(true);
   });
 });
 

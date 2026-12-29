@@ -98,6 +98,6 @@ it('one person for each job brings a trip from an empty system to its end', asyn
   expect(await reportMoney(manager, { period: 'this_year' })).toMatchObject({ received: 2_000_000, refunded: 0, open: { owed: 0, late: 0, waiting: 0, refunding: 0 } });
   expect((await reportTrips(manager, { period: 'this_year' })).total).toMatchObject({ trips: 1, people: 1, price: 2_000_000, cancelled: 0 });
   const heard = (await listMessages(customer, {})).messages.map(({ title }) => title.split(':')[0]);
-  expect(heard).toEqual(['Sam tour guide wrote to your group', 'Your payment arrived', 'Your payment arrived', 'Your trip is confirmed']);
+  expect(heard).toEqual(['Sam tour guide wrote about Batanes in five days', 'Your payment arrived', 'Your payment arrived', 'Your trip is confirmed']);
   expect(await findTampering()).toBeNull();
 });

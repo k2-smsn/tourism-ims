@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { cancelBooking } from '@/modules/bookings';
+import { editService } from '@/modules/catalog';
 import { assignGuide } from '@/modules/departures';
 import { assignOrder, finishTask, skipTask } from '@/modules/orders';
 import * as readiness from '@/modules/readiness';
@@ -8,7 +9,7 @@ import { listComingTrips, readinessOf, type CheckName } from '@/modules/readines
 import { monthsAfter } from '@/modules/readiness/judge';
 import { addTraveler, checkDocument, editTraveler, listTravelers, sendDocument } from '@/modules/travelers';
 import { attackActions } from '../support/attacks';
-import { addBooking, addOrder, addSupplierFor, addTour, addTrip, comingDay, manager, pay, PHOTO, sendPayment, type TestTrip } from '../support/shop';
+import { addBooking, addOrder, addSupplierFor, addTour, addTrip, comingDay, manager, pay, PHOTO, sendPayment, serviceDetails, type TestTrip } from '../support/shop';
 import { addPerson, daysLater, one, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
@@ -84,6 +85,26 @@ describe('each check', () => {
     await sendDocument(customer, { travelerId, kind: 'visa', file: PHOTO });
     const again = (await listTravelers(customer, bookingId))[0]?.documents.find(({ kind }) => kind === 'visa');
     await checkDocument(await staff(), { documentId: again?.id, decision: 'verified', reason: '' });
+    expect(await checkOf(trip, 'documents')).toMatchObject({ done: true });
+  });
+
+  it('asks for the passport of somebody who was listed before the trip needed one', async () => {
+    const details = serviceDetails();
+    const serviceId = await addTrip('scheduled', details);
+    const trip = await addBooking({ departureId: await addTour({ serviceId }), people: 1 });
+    await addTraveler(trip.customer, { ...traveler, bookingId: trip.bookingId });
+    await editService(await manager(), { ...details, serviceId, documents: ['passport'] });
+    const travelerId = (await listTravelers(trip.customer, trip.bookingId))[0]?.id;
+    const verify = async () => {
+      await sendDocument(trip.customer, { travelerId, kind: 'passport', file: PHOTO });
+      await checkDocument(await staff(), { documentId: (await listTravelers(trip.customer, trip.bookingId))[0]?.documents[0]?.id, decision: 'verified', reason: '' });
+    };
+    await verify();
+    // Nobody could compare the file with a number or a last day.
+    expect(await checkOf(trip, 'documents')).toMatchObject({ done: false, acts: 'customer', text: 'The passport number of Lia Santos is missing' });
+    await editTraveler(trip.customer, { ...traveler, travelerId, passportNumber: 'P1234567', passportExpiresOn: comingDay(900) });
+    expect(await checkOf(trip, 'documents')).toMatchObject({ done: false, acts: 'staff', text: '1 document to check' });
+    await verify();
     expect(await checkOf(trip, 'documents')).toMatchObject({ done: true });
   });
 

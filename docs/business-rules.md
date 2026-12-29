@@ -31,7 +31,7 @@ Six checks. Each has a state in words, somebody who has to act, and a due date.
 |---|---|---|---|
 | Payment | Nothing is owed | Customer, or staff while a payment is being checked | Next payment date |
 | Traveler details | Everybody on the booking is listed | Customer | 14 days before travel |
-| Travel documents | Every needed document is verified, and passports last six months after the trip | Customer, or staff while files wait for a check | 14 days before travel |
+| Travel documents | Every needed document is verified, and every needed passport has a number and lasts six months after the trip | Customer, or staff while files wait for a check | 14 days before travel |
 | Reservations | No open supplier task | Staff | First open task |
 | Preparation | No other open task | Staff | First open task |
 | Assigned staff | An employee is assigned, and a guide for a scheduled tour | Staff | 10 days before travel |

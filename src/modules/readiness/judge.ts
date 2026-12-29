@@ -70,6 +70,10 @@ function checkDocuments({ booking, travelers }: TripFacts): Finding {
   const validUntil = monthsAfter(booking.endsOn, PASSPORT_MONTHS);
   let waiting = 0;
   for (const traveler of travelers) {
+    // The trip can start to need a passport after somebody was listed without one.
+    if (needed.includes('passport') && traveler.passportExpiresOn === null) {
+      return open('customer', `The passport number of ${traveler.name} is missing`, dueOn);
+    }
     if (traveler.passportExpiresOn !== null && traveler.passportExpiresOn < validUntil) {
       return open('customer', `The passport of ${traveler.name} has to last six months after the trip`, dueOn);
     }

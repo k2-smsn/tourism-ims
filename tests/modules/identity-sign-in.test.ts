@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { findActor, findLink, forgetOldVisits, requestSignUp, signIn, signOut } from '@/modules/identity';
+import { networkOf } from '@/modules/identity/attempts';
 import { database } from '@/platform/database';
 import { WRONG_VALUES } from '../support/attacks';
 import { addPerson, clearMails, linkIn, mails, outcomeOf, PASSWORD, refusalOf, rows, whileChanging } from '../support/world';
@@ -73,6 +74,22 @@ describe('signing in', () => {
       Array.from({ length: 34 }, (_, index) => refusalOf(() => signIn(visitor, { email: `guess.${index}@islaya.example`, password: 'Wrong2026' }))),
     );
     expect(answers.filter((answer) => /too many/i.test(answer))).toHaveLength(4);
+  });
+
+  it('counts a whole network of the newer addresses as one', async () => {
+    const guess = (address: string, index: number) => refusalOf(() => signIn({ address }, { email: `net.${index}@islaya.example`, password: 'Wrong2026' }));
+    const answers = await Promise.all(Array.from({ length: 34 }, (_, index) => guess(`2001:db8:1:2:${(index * 1000).toString(16)}::${index + 1}`, index)));
+    expect(answers.filter((answer) => /too many/i.test(answer))).toHaveLength(4);
+    expect(await guess('2001:db8:1:3::1', 100)).toMatch(/incorrect/);
+  });
+
+  it('knows the network of an address however it is written', () => {
+    for (const address of ['2001:db8::1', '2001:0DB8:0:0:1:2:3:4', '2001:db8:0:0:ffff::', '2001:db8::192.0.2.1', '2001:db8::1%eth0']) {
+      expect(networkOf(address), address).toBe('2001:db8:0:0::/64');
+    }
+    expect(networkOf('::1')).toBe('0:0:0:0::/64');
+    for (const address of ['192.0.2.7', '::ffff:192.0.2.7', '::FFFF:192.0.2.7']) expect(networkOf(address)).toBe('192.0.2.7');
+    for (const address of ['unknown', '', '2001:db8', 'x'.repeat(60)]) expect(networkOf(address)).toBe(address);
   });
 
   it('refuses wrong values without an error', async () => {

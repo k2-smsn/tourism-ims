@@ -109,6 +109,13 @@ describe('limits on emails', () => {
     expect(answers.filter((one) => one.status === 'fulfilled')).toHaveLength(20);
   });
 
+  it('allows twenty from one network of the newer addresses', async () => {
+    const answers = await Promise.allSettled(
+      Array.from({ length: 25 }, (_, index) => requestSignUp({ address: `2001:db8:9:9::${index + 1}` }, { email: freshEmail() })),
+    );
+    expect(answers.filter((one) => one.status === 'fulfilled')).toHaveLength(20);
+  });
+
   it('leaves an audit trail that is whole', async () => {
     expect(await findTampering()).toBeNull();
   });

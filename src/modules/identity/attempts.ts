@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { change } from '@/platform/database';
 import { Refusal } from '@/platform/refusal';
@@ -15,11 +16,25 @@ const refusals = {
   link: 'Too many emails were asked for. Try again tomorrow, or contact the office.',
 };
 
+// With IPv6 one home or server has a whole network of addresses and could use another one for every attempt. The first four
+// of its eight groups name the network, so everybody in it is counted together.
+export function networkOf(address: string): string {
+  if (!isIPv6(address)) return address;
+  // An address of the older kind can also be written this way.
+  const older = /^::ffff:([\d.]+)$/i.exec(address)?.[1];
+  if (older) return older;
+  const groupsOf = (part: string) => (part === '' ? [] : part.split(':').map((group) => Number.parseInt(group, 16).toString(16)));
+  const [start = [], end = []] = address.split('::').map(groupsOf);
+  const zeros = Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0');
+  return `${[...start, ...zeros, ...end].slice(0, 4).join(':')}::/64`;
+}
+
 // Counts an attempt before it is carried out, so attempts sent at the same moment are all counted. It treats an
 // unknown email like a known one, so the limit does not tell which emails have an account.
-export async function countAttempt(kind: keyof typeof limits, email: string, address: string): Promise<void> {
+export async function countAttempt(kind: keyof typeof limits, email: string, visitorAddress: string): Promise<void> {
   const { minutes, perEmail, perAddress } = limits[kind];
   const emailHash = hashOf(email);
+  const address = networkOf(visitorAddress);
   await change(async (tx) => {
     // The address is always locked before the email, so two attempts cannot block each other.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${kind} address ${address}`}, 0))`);

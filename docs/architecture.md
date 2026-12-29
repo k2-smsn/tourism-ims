@@ -88,7 +88,8 @@ timer, every hour ────────────────────�
   adds a secret to every request instead, and the app refuses a request without it.
 - **The app has no password.** It signs in to the database with a token of its role that is valid for minutes. The
   role in the database owns nothing: `db/rights.sql` lists what it may do, and the tests run with the same rights.
-- **A failure of the timed work sends an email.** Nobody looks at a page while it runs.
+- **A failure sends an email.** This is for the timed work, where nobody looks at a page, for pages that end with an error, and
+  for a database that is awake for much longer than usual.
 - **Deleted documents are gone.** The bucket keeps no older versions.
 - **Example data starts over every hour.** This is for a website where people try the system, and it is off unless it is asked for.
   The new data is made in a second database and takes the place of the old one in one step, so nobody sees it half filled, and a

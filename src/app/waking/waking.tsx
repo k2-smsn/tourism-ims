@@ -13,7 +13,8 @@ export function Waking() {
     let gone = false;
     const ask = async () => {
       for (let tries = 0; tries < TRIES && !gone; tries += 1) {
-        const answer = await fetch('/ready', { cache: 'no-store' }).catch(() => null);
+        // With the link of an email, because somebody without a session is let in by it.
+        const answer = await fetch(`/ready${window.location.search}`, { cache: 'no-store' }).catch(() => null);
         if (gone) return;
         if (answer?.ok) return window.location.reload();
         await new Promise((done) => setTimeout(done, 1000));

@@ -53,7 +53,7 @@ test.beforeAll(async () => {
   front = await startFakeCloudFront({ port: 3102, app: PORT, files: join(folder, 'static'), secret: 'a-secret' });
   await expect(async () => expect((await fetch(`${website}/sign-in`)).status).toBe(200)).toPass({ timeout: 15_000 });
   // The first request wakes the database, so the other tests do not wait for it.
-  expect((await fetch(`${website}/ready`)).status).toBe(204);
+  expect((await fetch(`${website}/ready?link=none`)).status).toBe(204);
 });
 
 test.afterAll(async () => {

@@ -18,7 +18,7 @@ async function everyAddress(): Promise<string[]> {
   const paths = files
     .filter((file) => /\/(page\.tsx|route\.ts)$/.test(file))
     .map((file) => file.replace(/\/[^/]+$/, '').replace(/\/\([^)]+\)/g, '').replace('[...missing]', 'nothing') || '/');
-  return [...paths, '/robots.txt', '/staff/trips?id=1'].flatMap((path) => (path.includes('[id]') ? [path.replace('[id]', '1'), path.replace('[id]', '999999')] : [path]));
+  return [...paths, '/robots.txt', '/ready', '/staff/trips?id=1'].flatMap((path) => (path.includes('[id]') ? [path.replace('[id]', '1'), path.replace('[id]', '999999')] : [path]));
 }
 
 test('visitors never wake the database, whatever address they open', async ({ page }) => {

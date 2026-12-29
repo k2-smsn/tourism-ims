@@ -36,9 +36,11 @@ export async function proxy(request: NextRequest) {
     return new NextResponse('Please use the address of the website.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
   const path = request.nextUrl.pathname;
-  // The waiting page asks here, and gets the answer when the database is awake.
+  // The waiting page asks here, and gets the answer when the database is awake. Nobody else needs it, and a request that
+  // waits would take the place of a visitor.
   if (path === '/ready') {
-    return new NextResponse(null, { status: (await answersWithin(LONGEST_WAKE)) ? 204 : 503, headers: { 'Cache-Control': 'no-store' } });
+    const status = !asksDatabase(request) ? 404 : (await answersWithin(LONGEST_WAKE)) ? 204 : 503;
+    return new NextResponse(null, { status, headers: { 'Cache-Control': 'no-store' } });
   }
   const asleep = asksDatabase(request) && !(await answersWithin(PATIENCE));
   if (ownPolicy(path) && !asleep) return NextResponse.next();

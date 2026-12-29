@@ -127,6 +127,13 @@ describe('the front door', () => {
   });
 });
 
+it('only somebody who waits for a page is told when the database is awake', async () => {
+  const ask = async (query: string, cookie?: string) =>
+    (await proxy(new NextRequest(`https://islaya.example/ready${query}`, { headers: cookie ? { cookie } : {} }))).status;
+  expect([await ask(''), await ask('?id=1'), await ask('', 'theme=dark')]).toEqual([404, 404, 404]);
+  expect([await ask('', '__Host-islaya=code'), await ask('', 'islaya=code'), await ask('?link=code')]).toEqual([204, 204, 204]);
+});
+
 it('the timer hears of a job that failed, after the others ran', async () => {
   const { handler } = await import('@/jobs/handler');
   const logged = [vi.spyOn(console, 'log').mockImplementation(() => undefined), vi.spyOn(console, 'error').mockImplementation(() => undefined)];

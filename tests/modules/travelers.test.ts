@@ -105,7 +105,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['travelersOfBookings', 'forgetOldPassports'],
+  ['filesOfTravelers', 'travelersOfBookings', 'forgetOldPassports'],
 );
 
 describe('travelers', () => {

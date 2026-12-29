@@ -83,6 +83,11 @@ export async function listGroup(actor: Actor, departureId: unknown): Promise<Gro
 
 // WHAT OTHER MODULES MAY ASK
 
+// The key of every file that a document points to.
+export async function filesOfTravelers(from: Queries): Promise<string[]> {
+  return (await from.select({ fileKey: documents.fileKey }).from(documents)).map(({ fileKey }) => fileKey);
+}
+
 export async function travelersOfBookings(from: Queries, bookingIds: number[]): Promise<Map<number, TravelerView[]>> {
   if (bookingIds.length === 0) return new Map();
   const rows = await from.select().from(travelers).where(inArray(travelers.bookingId, bookingIds)).orderBy(asc(travelers.id));

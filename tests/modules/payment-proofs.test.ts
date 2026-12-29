@@ -54,7 +54,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['waitingProofs'],
+  ['filesOfProofs', 'waitingProofs'],
 );
 
 describe('sending a payment', () => {

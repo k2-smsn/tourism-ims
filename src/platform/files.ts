@@ -35,20 +35,27 @@ export function readUpload(value: unknown, field: string): Upload {
   return { bytes: value, extension: kind.extension };
 }
 
-// Stores the file, runs the work that remembers its key, and removes the file again when that work fails.
+// Stores the file, runs the work that remembers its key, and removes the file again when that work fails. The person hears
+// why the work failed, also when the file stays. A job deletes files that no record points to.
 export async function withStoredFile<Result>(upload: Upload, work: (key: string) => Promise<Result>): Promise<Result> {
   const key = `${randomUUID()}.${upload.extension}`;
   await storage.save(key, upload.bytes);
   try {
     return await work(key);
   } catch (error) {
-    await removeFile(key);
+    await removeFile(key).catch((problem) => console.error('An upload without a record was not deleted.', problem));
     throw error;
   }
 }
 
 export async function removeFile(key: string): Promise<void> {
   await storage.remove(key);
+}
+
+// The keys of uploads that were saved before this moment. The random number at the beginning tells them from other files
+// in the same place, such as the copy that public pages read.
+export async function uploadsBefore(moment: Date): Promise<string[]> {
+  return (await storage.olderThan(moment)).filter((key) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\./.test(key));
 }
 
 export async function openFile(key: string): Promise<StoredFile> {

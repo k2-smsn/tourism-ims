@@ -3,6 +3,7 @@ import { forgetOldVisits } from '@/modules/identity';
 import { remindCustomers, sendWaitingMails } from '@/modules/notifications';
 import { renewShowcase } from '@/modules/showcase';
 import { forgetOldPassports } from '@/modules/travelers';
+import { removeForgottenFiles } from './forgotten-files';
 
 // WHAT RUNS BY THE CLOCK
 // Every job can run at any time and as often as wanted, so a missed or a doubled call does no harm.
@@ -14,6 +15,7 @@ const jobs = {
   'send waiting mails': sendWaitingMails,
   'forget old visits': forgetOldVisits,
   'forget old passports': forgetOldPassports,
+  'remove forgotten files': removeForgottenFiles,
 };
 
 export type JobReport = Record<string, number | 'failed'>;

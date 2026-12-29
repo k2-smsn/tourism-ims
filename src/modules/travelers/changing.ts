@@ -115,14 +115,13 @@ export async function editTraveler(actor: Actor, input: Details & { travelerId: 
 
 export async function removeTraveler(actor: Actor, input: { travelerId: unknown }): Promise<void> {
   const id = readId(input.travelerId, 'a traveler');
-  const old = await change(async (tx) => {
+  await change(async (tx) => {
     const { trip, traveler } = await lockTraveler(tx, actor, id);
     const removed = await tx.delete(documents).where(eq(documents.travelerId, id)).returning();
     await tx.delete(travelers).where(eq(travelers.id, id));
     record(tx, actor, { action: 'Remove traveler', subject: 'Bookings', subjectId: trip.id, summary: `Booking ${trip.id}: ${traveler.name}` });
-    return removed;
+    for (const { fileKey } of removed) tx.afterSaving(() => removeFile(fileKey));
   });
-  for (const { fileKey } of old) await removeFile(fileKey);
 }
 
 // A new file takes the place of one that is waiting or was rejected. The old file is deleted.
@@ -130,7 +129,7 @@ export async function sendDocument(actor: Actor, input: { travelerId: unknown; k
   const travelerId = readId(input.travelerId, 'a traveler');
   const kind = readChoice(input.kind, DOCUMENTS, 'kind', 'document');
   const upload = readUpload(input.file, 'file');
-  const old = await withStoredFile(upload, (fileKey) =>
+  await withStoredFile(upload, (fileKey) =>
     change(async (tx) => {
       const { trip, traveler } = await lockTraveler(tx, actor, travelerId);
       if (!trip.service.documents.includes(kind)) throw new Refusal('This trip does not need this document.', 'kind');
@@ -145,10 +144,9 @@ export async function sendDocument(actor: Actor, input: { travelerId: unknown; k
         subjectId: trip.id,
         summary: `Booking ${trip.id}: the ${kind} of ${traveler.name}`,
       });
-      return before;
+      if (before) tx.afterSaving(() => removeFile(before.fileKey));
     }),
   );
-  if (old) await removeFile(old.fileKey);
 }
 
 export async function checkDocument(actor: Actor, input: { documentId: unknown; decision: unknown; reason: unknown }): Promise<void> {

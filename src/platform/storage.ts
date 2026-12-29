@@ -37,7 +37,8 @@ const folder: Storage = {
   },
   async olderThan(moment) {
     const keys = await readdir(environment.fileFolder).catch(() => []);
-    const times = await Promise.all(keys.map(async (key) => (await stat(placeOf(key))).mtime));
+    // A file can be removed while the others are looked at.
+    const times = await Promise.all(keys.map((key) => stat(placeOf(key)).then(({ mtime }) => mtime, () => moment)));
     return keys.filter((_, index) => (times[index] ?? moment) < moment);
   },
 };

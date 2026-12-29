@@ -38,7 +38,8 @@ src/ui         design system. Knows no business rules.
 8. **Visitors do not need the database.** `showcase` keeps a saved copy of the published trips, the free seats and the contacts,
    and makes a new one after every change to them. Without a session, no page asks the database.
 9. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, renews the public pages, sends
-   waiting emails, forgets old visits and deletes old passport numbers and documents. Each job can run at any time and as often as wanted.
+   waiting emails, forgets old visits, deletes old passport numbers and documents, and removes files that no record points
+   to. Each job can run at any time and as often as wanted, and one failing trip or file does not hold up the others.
 
 ### How a quiet system wakes
 

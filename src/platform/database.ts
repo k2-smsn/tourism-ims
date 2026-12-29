@@ -37,7 +37,7 @@ function connection() {
     // A database that restarts or goes to sleep closes connections that nobody uses. Without a listener that would stop
     // the whole app. The next query opens a new one. Only the message is logged, because the error holds the password.
     pool.on('error', (error) => console.error(`A database connection was closed. ${error.message}`));
-    kept.islayaDatabase = drizzle(pool);
+    kept.islayaDatabase = hidingValues(drizzle(pool));
   }
   return kept.islayaDatabase;
 }
@@ -79,12 +79,36 @@ export function isDuplicate(error: unknown): boolean {
 }
 
 // What went wrong, without the values. The original error repeats them, and a passport number does not belong in a log.
-class FailedChange extends Error {
+class FailedQuery extends Error {
   readonly code: string | undefined;
   constructor(error: DrizzleQueryError) {
-    super(`${error.cause?.message ?? 'The query failed.'} The query was: ${error.query}`);
-    this.code = postgresCode(error);
+    const code = postgresCode(error);
+    // Codes that begin with 22 are about a value that is wrong in itself, and PostgreSQL repeats it in the message.
+    const reason = code?.startsWith('22') ? `A value was refused with code ${code}.` : (error.cause?.message ?? 'The query failed.');
+    super(`${reason} The query was: ${error.query}`);
+    this.code = code;
   }
+}
+
+const withoutValues = (error: unknown) => (error instanceof DrizzleQueryError ? new FailedQuery(error) : error);
+
+// A query outside a change fails without its values too. A change has a session of its own and hides them in `save`.
+function hidingValues<Database extends NodePgDatabase>(all: Database): Database {
+  const { session } = all._;
+  const prepare = session.prepareQuery.bind(session);
+  session.prepareQuery = (...query) => {
+    const prepared = prepare(...query);
+    const execute = prepared.execute.bind(prepared);
+    prepared.execute = async (...values) => {
+      try {
+        return await execute(...values);
+      } catch (error) {
+        throw withoutValues(error);
+      }
+    };
+    return prepared;
+  };
+  return all;
 }
 
 // Runs a group of changes as one unit: all of them are saved, or none.
@@ -119,6 +143,6 @@ async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (
     if (postgresCode(error) === DEADLOCK) {
       throw new Refusal('Someone else changed this at the same moment. Please try again.');
     }
-    throw error instanceof DrizzleQueryError ? new FailedChange(error) : error;
+    throw withoutValues(error);
   }
 }

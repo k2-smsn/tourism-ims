@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { pgTable, text } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
 import { answersWithin, change, closeDatabase, database, isDuplicate } from '@/platform/database';
 import { startSleeper } from '../support/sleeper';
@@ -36,7 +37,21 @@ it('never repeats the values of a change that failed', async () => {
   await change((tx) => tx.execute(add('two@islaya.example', 'manager')));
   const twice = await failing(add('two@islaya.example', 'manager'));
   expect(isDuplicate(twice)).toBe(true);
+  expect(inspect(await failing(sql`SELECT ${'P7654321'}::int`), { depth: 9 })).not.toMatch(/P7654321/);
   expect(inspect(twice, { depth: 9 })).not.toMatch(/two@islaya/);
+});
+
+it('never repeats the values of a question that failed', async () => {
+  const from = database();
+  const table = pgTable('accounts', { email: text().notNull(), missing: text() });
+  for (const work of [
+    () => from.execute(sql`SELECT ${'P7654321'}::int`),
+    () => from.select().from(table).where(eq(table.email, 'P7654321')),
+  ]) {
+    const error = await work().then(() => 'It did not fail.', (reason: unknown) => reason);
+    expect(inspect(error, { depth: 9 })).toMatch(/The query was: select/i);
+    expect(inspect(error, { depth: 9 })).not.toMatch(/P7654321/);
+  }
 });
 
 // A server that runs no code between two requests does not see that its connection was closed.

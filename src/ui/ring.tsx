@@ -4,13 +4,13 @@ const colours: Record<RingPart, string> = { done: 'stroke-accent', open: 'stroke
 
 // The readiness ring. Each part is one check, and the ring is closed when the trip can leave. The label says the same
 // in words, because colour is never the only sign.
-export function Ring({ parts, label, size = 'normal' }: { parts: RingPart[]; label: string; size?: 'small' | 'normal' | 'large' }) {
+export function Ring({ parts, label, size = 'normal' }: { parts: RingPart[]; label: string; size?: 'small' | 'normal' | 'large' | 'huge' }) {
   const radius = 42;
   const closed = parts.every((part) => part === 'done');
   const gap = closed || parts.length < 2 ? 0 : 5.5;
   const share = 100 / parts.length;
   const done = parts.filter((part) => part === 'done').length;
-  const sizes = { small: 'size-12', normal: 'size-24', large: 'size-44' };
+  const sizes = { small: 'size-12', normal: 'size-24', large: 'size-44', huge: '-m-1.5 size-52 lg:-m-2 lg:size-80' };
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label={label} className={sizes[size]}>
       {parts.map((part, index) => (

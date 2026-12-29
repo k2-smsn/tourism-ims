@@ -1,6 +1,7 @@
 import beach800 from './pictures/beach-800.webp';
 import beach1200 from './pictures/beach-1200.webp';
 import beach1600 from './pictures/beach-1600.webp';
+import beach2400 from './pictures/beach-2400.webp';
 import city800 from './pictures/city-800.webp';
 import city1200 from './pictures/city-1200.webp';
 import city1600 from './pictures/city-1600.webp';
@@ -20,8 +21,8 @@ import { classes } from './classes';
 // strip. The licences ask for the name of the photographer, and the footer of the public pages shows it.
 const scenes = {
   beach: {
-    files: [beach800, beach1200, beach1600],
-    focus: 'object-[50%_30%]',
+    files: [beach800, beach1200, beach1600, beach2400],
+    focus: 'object-[50%_3%]',
     credit: {
       place: 'Guyam Island, Siargao',
       author: 'Michael Angelo Luna',
@@ -65,7 +66,7 @@ const scenes = {
   },
   temples: {
     files: [temples800, temples1200, temples1600],
-    focus: 'object-[50%_39%]',
+    focus: 'object-[42%_39%]',
     credit: {
       place: 'Temples of Bagan',
       author: 'Anne Dirkse',

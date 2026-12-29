@@ -58,6 +58,5 @@ export async function completeDeparture(actor: Actor, input: { departureId: unkn
       before: { status: departure.status },
       after: { status: 'completed' },
     });
-    await announce(tx, actor, 'departure completed', { departureId: id });
   });
 }

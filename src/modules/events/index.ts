@@ -17,7 +17,6 @@ export interface Events {
   'offer changed': Record<string, never>;
   'departure cancelled': { departureId: number; reason: string };
   'guide assigned': { departureId: number; accountId: number };
-  'departure completed': { departureId: number };
   'group informed': { departureId: number; author: string; text: string };
   // Money arrived, or the price is different.
   'invoice changed': { invoiceId: number };
@@ -68,7 +67,6 @@ const listeners: { [Name in keyof Events]: (() => Promise<Listener<Name>>)[] } =
   'offer changed': [async () => (await import('@/modules/showcase')).onOfferChanged],
   'departure cancelled': [async () => (await import('@/modules/bookings')).onDepartureCancelled, messages('departure cancelled')],
   'guide assigned': [messages('guide assigned')],
-  'departure completed': [],
   'group informed': [messages('group informed')],
   'invoice changed': [async () => (await import('@/modules/bookings')).onInvoiceChanged],
   'price changed': [messages('price changed')],

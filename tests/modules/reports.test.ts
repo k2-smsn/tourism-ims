@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addCharge, releaseRefund } from '@/modules/billing';
 import { cancelBooking } from '@/modules/bookings';
 import { cancelDeparture } from '@/modules/departures';
-import { acceptQuotation, askForQuotation, sendQuotation } from '@/modules/quotations';
+import { acceptQuotation, askForQuotation, findOwnQuotation, sendQuotation } from '@/modules/quotations';
 import * as reports from '@/modules/reports';
 import { datesOf, PERIODS, reportMoney, reportTrips } from '@/modules/reports';
 import { clock } from '@/platform/clock';
@@ -127,7 +127,8 @@ describe('the trip report', () => {
     const quotationId = await askForQuotation(customer, wish);
     await askForQuotation(customer, wish);
     await sendQuotation(await addPerson('travel_staff'), { quotationId, amount: '9,000', plan: 'Three days' });
-    await acceptQuotation(customer, { quotationId });
+    const validUntil = (await findOwnQuotation(customer, quotationId))?.validUntil?.toISOString();
+    await acceptQuotation(customer, { quotationId, validUntil });
     expect(await read()).toEqual({ asked: before.asked + 2, accepted: before.accepted + 1 });
   });
 });

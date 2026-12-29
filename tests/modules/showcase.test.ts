@@ -10,7 +10,7 @@ import { findShownTrip, readShowcase, renewShowcase } from '@/modules/showcase';
 import { closeDatabase } from '@/platform/database';
 import { storage } from '@/platform/storage';
 import { WRONG_VALUES } from '../support/attacks';
-import { addTour, addTrip, comingDay, manager, serviceDetails } from '../support/shop';
+import { addTour, addTrip, comingDay, manager, serviceDetails, shownPrice } from '../support/shop';
 import { addPerson, daysLater, outcomeOf, refusalOf } from '../support/world';
 
 const place = () => join(process.env.FILE_FOLDER ?? '', 'showcase.json');
@@ -53,7 +53,7 @@ describe('the copy', () => {
       ['seats', () => changeSeats(boss, { departureId, seats: '9' })],
       ['close', () => openDeparture(boss, { departureId, open: 'no' })],
       ['open', () => openDeparture(boss, { departureId, open: 'yes' })],
-      ['book', async () => (bookingId = await bookTrip(customer, { serviceId, departureId, startsOn: '', people: '2', note: '' }))],
+      ['book', async () => (bookingId = await bookTrip(customer, { serviceId, price: await shownPrice(serviceId), departureId, startsOn: '', people: '2', note: '' }))],
       ['cancel the booking', () => cancelBooking(staff, { bookingId, by: 'customer', reason: 'Plans' })],
       ['cancel the departure', () => cancelDeparture(boss, { departureId, reason: 'Storm' })],
       ['contact', () => changeSetting(administrator, { key: 'officePhone', value: '0900 123 4567' })],
@@ -137,11 +137,12 @@ describe('the copy', () => {
     const serviceId = await addTrip('scheduled');
     const departureId = await addTour({ serviceId, seats: 3 });
     const customer = await addPerson('customer');
+    const price = await shownPrice(serviceId);
     const saved = vi.spyOn(storage, 'save');
-    await refusalOf(() => bookTrip(customer, { serviceId, departureId, startsOn: '', people: '4', note: '' }));
+    await refusalOf(() => bookTrip(customer, { serviceId, price, departureId, startsOn: '', people: '4', note: '' }));
     await assignGuide(boss, { departureId, guideId: (await addPerson('tour_guide')).accountId });
     expect(saved).not.toHaveBeenCalled();
-    await bookTrip(customer, { serviceId, departureId, startsOn: '', people: '1', note: '' });
+    await bookTrip(customer, { serviceId, price, departureId, startsOn: '', people: '1', note: '' });
     expect(saved).toHaveBeenCalledTimes(1);
     // A cancelled departure also cancels its bookings and releases their seats.
     await cancelDeparture(boss, { departureId, reason: 'Storm' });

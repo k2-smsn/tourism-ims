@@ -43,6 +43,9 @@ export async function addTour(options: { inDays?: number; seats?: number; guide?
   return departureId;
 }
 
+// The price that a page shows, in the form that comes back with a booking.
+export const shownPrice = async (serviceId: unknown) => String((await one<{ price: string }>(sql`SELECT price FROM services WHERE id = ${serviceId}`)).price);
+
 // BOOKINGS AND MONEY
 
 export const PHOTO = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -59,7 +62,7 @@ export async function addBooking(options: { customer?: TestPerson; departureId?:
   const customer = options.customer ?? (await addPerson('customer'));
   const departureId = options.departureId ?? (await addTour({ inDays: options.inDays }));
   const { service_id: serviceId } = await one<{ service_id: string }>(sql`SELECT service_id FROM departures WHERE id = ${departureId}`);
-  const bookingId = await bookTrip(customer, { serviceId, departureId, startsOn: '', people: options.people ?? 2, note: '' });
+  const bookingId = await bookTrip(customer, { serviceId, price: await shownPrice(serviceId), departureId, startsOn: '', people: options.people ?? 2, note: '' });
   const { invoice_id: invoiceId } = await one<{ invoice_id: string }>(sql`SELECT invoice_id FROM bookings WHERE id = ${bookingId}`);
   return { customer, bookingId, invoiceId: Number(invoiceId), departureId };
 }
@@ -68,7 +71,7 @@ export async function addBooking(options: { customer?: TestPerson; departureId?:
 export async function addWalkIn(staff: TestPerson, documents: string[] = []): Promise<{ bookingId: number; invoiceId: number }> {
   const customerId = await addCustomer(staff, { name: 'Benito Luna', email: '', phone: '0900 555 0142', address: '', note: '' });
   const serviceId = await addTrip('any_date', { documents });
-  const bookingId = await bookForCustomer(staff, { customerId, serviceId, departureId: '', startsOn: comingDay(60), people: '2', note: '' });
+  const bookingId = await bookForCustomer(staff, { customerId, serviceId, price: await shownPrice(serviceId), departureId: '', startsOn: comingDay(60), people: '2', note: '' });
   const { invoice_id } = await one<{ invoice_id: string }>(sql`SELECT invoice_id FROM bookings WHERE id = ${bookingId}`);
   return { bookingId, invoiceId: Number(invoice_id) };
 }

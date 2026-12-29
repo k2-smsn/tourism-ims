@@ -1,4 +1,5 @@
 import { bookForCustomer, bookTrip, findOwnTrip, requestChange } from '@/modules/bookings';
+import { findPublishedService } from '@/modules/catalog';
 import { addCustomer } from '@/modules/customers';
 import { checkProof, proofsOfInvoice, sendProof } from '@/modules/payment-proofs';
 import { askForQuotation, sendQuotation } from '@/modules/quotations';
@@ -11,6 +12,9 @@ export const blankPicture = new Uint8Array(
   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64'),
 );
 
+// The price as a page would show it to somebody who books.
+const priceOf = async (serviceId: unknown) => String((await findPublishedService(serviceId))?.price);
+
 export interface Bookings {
   bookingIds: Record<string, number>;
 }
@@ -22,8 +26,10 @@ export async function addBookings(people: People, { serviceIds, departureIds }: 
   let number = 4100;
 
   const book = async (key: string, customer: ExamplePerson, service: string, day: { departure?: string; inDays?: number }, people: string, note = '') => {
+    const serviceId = serviceIds[service];
     bookingIds[key] = await bookTrip(customer, {
-      serviceId: serviceIds[service],
+      serviceId,
+      price: await priceOf(serviceId),
       departureId: day.departure ? departureIds[day.departure] : '',
       startsOn: day.inDays ? addDays(today(), day.inDays) : '',
       people,
@@ -57,7 +63,7 @@ export async function addBookings(people: People, { serviceIds, departureIds }: 
     name: 'Benito Luna', email: '', phone: '0900 555 0142', address: 'Quezon City', note: 'Prefers a call over an email.',
   });
   bookingIds.benito = await bookForCustomer(planner, {
-    customerId, serviceId: serviceIds.siargao, departureId: departureIds.later, startsOn: '', people: '2', note: '',
+    customerId, serviceId: serviceIds.siargao, price: await priceOf(serviceIds.siargao), departureId: departureIds.later, startsOn: '', people: '2', note: '',
   });
   // One request still needs a price, and one price waits for an answer.
   const wish = { serviceId: serviceIds.private, startsOn: addDays(today(), 65), days: '5', people: '14' };

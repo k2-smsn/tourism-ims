@@ -6,6 +6,7 @@ import { customerOf } from '@/modules/customers';
 import { departuresByIds } from '@/modules/departures';
 import { change, isDuplicate, type Change, type Queries } from '@/platform/database';
 import { optional, readChoice, readId, readLines, readText, readWhole } from '@/platform/input';
+import { showMoney } from '@/platform/money';
 import { Refusal } from '@/platform/refusal';
 import { cancel, createBooking, lockBooking, nameOf, readNewDay, requireActive, requireNothingWaiting, type NewDay } from './steps';
 import { requests, type Booking } from './tables';
@@ -14,6 +15,8 @@ import { requests, type Booking } from './tables';
 
 export interface Wishes extends NewDay {
   serviceId: unknown;
+  // The price for one person that was on the page, in centavos.
+  price: unknown;
   people: unknown;
   note: unknown;
 }
@@ -23,6 +26,10 @@ export async function readWishes(from: Queries, input: Wishes) {
   const service: Service = await serviceById(from, readId(input.serviceId, 'a trip'));
   if (!service.published) throw new Refusal('That trip cannot be booked now.');
   if (service.price === null) throw new Refusal('This trip needs a quotation first.');
+  // Nobody agrees to a price that they never saw.
+  if (input.price !== String(service.price)) {
+    throw new Refusal(`This trip now costs ${showMoney(service.price)} for each person. Open this page again before you book.`);
+  }
   const people = readWhole(input.people, 'people', 'number of people', 1, 50);
   const note = optional(input.note, (value) => readLines(value, 'note', 'note', 1000));
   return { service, people, note, amount: service.price * people, ...readNewDay(service, input) };

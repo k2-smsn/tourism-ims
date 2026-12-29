@@ -44,6 +44,7 @@ export default async function OwnQuotationPage({ params }: PageProps<'/my-trips/
             {state === 'sent' && amount !== null && (
               <Sheet open="Accept the price" title={`Accept ${showMoney(amount)}?`} intro={`This books the trip. ${service.downPaymentPercent}% confirms it, and you see how to pay on the next page.`} action={acceptQuotationAction} submit="Accept and book">
                 {hidden}
+                <input type="hidden" name="validUntil" value={quotation.validUntil?.toISOString()} />
               </Sheet>
             )}
             <Sheet open="Say no" look="quiet" danger title="Close this request?" intro="Nothing is booked and nothing is owed." action={declineQuotationAction} submit="Close it">

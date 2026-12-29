@@ -8,18 +8,18 @@ import {
   findBooking, findOwnTrip, listBookings, listOwnTrips, moveBooking, releaseUnpaidBookings, requestChange,
   waitingRequests,
 } from '@/modules/bookings';
-import { publishService } from '@/modules/catalog';
+import { editService, publishService } from '@/modules/catalog';
 import { cancelDeparture, completeDeparture } from '@/modules/departures';
 import { completeOrder, onBookingCancelled, skipTask } from '@/modules/orders';
 import { checkProof } from '@/modules/payment-proofs';
 import { change, database } from '@/platform/database';
 import { attackActions, fitsText, madeUpId } from '../support/attacks';
-import { addBooking, addOrder, addTour, addTrip, comingDay, manager, pay, sendPayment, statusOf } from '../support/shop';
+import { addBooking, addOrder, addTour, addTrip, comingDay, manager, pay, sendPayment, serviceDetails, statusOf } from '../support/shop';
 import { addPerson, daysLater, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
 const staff = () => (desk ??= addPerson('travel_staff'));
-const wishes = async () => ({ serviceId: await addTrip('any_date'), departureId: '', startsOn: comingDay(40), people: '2', note: 'A window seat' });
+const wishes = async () => ({ serviceId: await addTrip('any_date'), price: '1000000', departureId: '', startsOn: comingDay(40), people: '2', note: 'A window seat' });
 const seatsOf = async (departureId: number) => Number((await one<{ seats_taken: number }>(sql`SELECT seats_taken FROM departures WHERE id = ${departureId}`)).seats_taken);
 const balance = async (bookingId: number) => balanceOf(database(), (await bookingsByIds(database(), [bookingId])).get(bookingId)?.invoiceId ?? 0);
 const requestOf = async (bookingId: number) => Number((await one<{ id: string }>(sql`SELECT max(id) AS id FROM change_requests WHERE booking_id = ${bookingId}`)).id);
@@ -137,10 +137,24 @@ attackActions(
 describe('booking a trip', () => {
   it('takes the price and the days from the service, whatever is sent along', async () => {
     const customer = await addPerson('customer');
-    const input = { ...(await wishes()), amount: 1, price: '1', customerId: 1, status: 'confirmed', endsOn: comingDay(400) };
+    const input = { ...(await wishes()), amount: 1, total: '1', customerId: 1, status: 'confirmed', endsOn: comingDay(400) };
     const booking = (await findOwnTrip(customer, await bookTrip(customer, input)))?.booking;
     expect(booking).toMatchObject({ customerId: customer.customerId, status: 'pending', startsOn: comingDay(40), endsOn: comingDay(43) });
     expect(booking?.balance.total).toBe(2_000_000);
+  });
+
+  it('is agreed at the price that was on the page', async () => {
+    const [customer, office] = [await addPerson('customer'), await staff()];
+    const details = serviceDetails('any_date');
+    const seen = { ...(await wishes()), serviceId: await addTrip('any_date', details) };
+    await editService(await manager(), { ...details, serviceId: seen.serviceId, price: '99,000' });
+    for (const book of [() => bookTrip(customer, seen), () => bookForCustomer(office, { ...seen, customerId: customer.customerId })]) {
+      const { refusal, changed } = await outcomeOf(book);
+      expect(refusal).toMatch(/now costs PHP 99,000.00 for each person/);
+      expect(changed).toEqual([]);
+    }
+    const bookingId = await bookTrip(customer, { ...seen, price: '9900000' });
+    expect((await balance(bookingId)).total).toBe(19_800_000);
   });
 
   it('is only for published trips with a price, on a departure of that trip', async () => {

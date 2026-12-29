@@ -5,13 +5,14 @@ import { bookTrip, cancelBooking, listOwnTrips, moveBooking } from '@/modules/bo
 import { cancelDeparture } from '@/modules/departures';
 import { checkProof } from '@/modules/payment-proofs';
 import { database } from '@/platform/database';
-import { addTour, addTrip, manager, sendPayment } from '../support/shop';
+import { addTour, addTrip, manager, sendPayment, shownPrice } from '../support/shop';
 import { addPerson, rows } from '../support/world';
 
 describe('many steps at the same moment', () => {
   it('never break the seats or the money, in any order', async () => {
     const [desk, planner, accounting] = [await addPerson('travel_staff'), await manager(), await addPerson('accounting')];
     const serviceId = await addTrip();
+    const price = await shownPrice(serviceId);
     const tours = [await addTour({ serviceId, inDays: 40 }), await addTour({ serviceId, inDays: 50 }), await addTour({ serviceId, inDays: 20 })];
     const people = await Promise.all(Array.from({ length: 6 }, () => addPerson('customer')));
     // The same seed gives the same steps, so a failure can be repeated.
@@ -25,7 +26,7 @@ describe('many steps at the same moment', () => {
       return found.length > 0 ? pick(found).id : '1';
     };
     const steps = [
-      () => bookTrip(pick(people), { serviceId, departureId: pick(tours), startsOn: '', people: pick(['1', '2', '3']), note: '' }),
+      () => bookTrip(pick(people), { serviceId, price, departureId: pick(tours), startsOn: '', people: pick(['1', '2', '3']), note: '' }),
       async () => cancelBooking(desk, { bookingId: await anyId('bookings'), by: pick(['customer', 'agency']), reason: 'Plans' }),
       async () => moveBooking(desk, { bookingId: await anyId('bookings'), departureId: pick(tours), startsOn: '', fee: pick(['', 'yes']) }),
       async () => {

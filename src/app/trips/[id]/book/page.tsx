@@ -45,6 +45,7 @@ export default async function BookPage({ params }: PageProps<'/trips/[id]/book'>
     >
       <Form action={bookTripAction}>
         <input type="hidden" name="serviceId" value={service.id} />
+        <input type="hidden" name="price" value={service.price} />
         <DayField service={service} />
         <Field name="people" label="How many people?" inputMode="numeric" defaultValue="2" required maxLength={2} />
         <TextArea name="note" label="Anything we should know?" hint="Food, walking, a birthday. You can leave it empty." maxLength={1000} rows={3} />

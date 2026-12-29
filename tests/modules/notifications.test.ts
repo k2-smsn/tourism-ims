@@ -17,7 +17,7 @@ import { checkProof } from '@/modules/payment-proofs';
 import { askForQuotation, declineQuotation, sendQuotation } from '@/modules/quotations';
 import { addTraveler, checkDocument, listTravelers, sendDocument } from '@/modules/travelers';
 import { attackActions, fitsText } from '../support/attacks';
-import { accountant, addBooking, addOrder, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO, sendPayment, statusOf, type TestTrip } from '../support/shop';
+import { accountant, addBooking, addOrder, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO, sendPayment, shownPrice, statusOf, type TestTrip } from '../support/shop';
 import { addPerson, clearMails, daysLater, failFor, mails, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
@@ -231,7 +231,7 @@ describe('somebody without an account', () => {
   it('gets an email without a link to a page they cannot open', async () => {
     const customerId = await addCustomer(await staff(), { name: 'Rosa Dizon', email: 'rosa@travelers.example', phone: '', address: '', note: '' });
     const serviceId = await addTrip('any_date');
-    const bookingId = await bookForCustomer(await staff(), { customerId, serviceId, departureId: '', startsOn: comingDay(60), people: '2', note: '' });
+    const bookingId = await bookForCustomer(await staff(), { customerId, serviceId, price: await shownPrice(serviceId), departureId: '', startsOn: comingDay(60), people: '2', note: '' });
     await clearMails();
     expect(await heard(async () => confirmBooking(await staff(), { bookingId, reason: 'Trusted' }))).toEqual([['rosa@travelers.example', 'Your trip is confirmed: TRIP']]);
     const [mail] = await mails();
@@ -398,7 +398,7 @@ describe('reminders', () => {
   it('leave somebody alone who just booked', async () => {
     const customer = await addPerson('customer');
     const serviceId = await addTrip('any_date');
-    await bookTrip(customer, { serviceId, departureId: '', startsOn: comingDay(5), people: '1', note: '' });
+    await bookTrip(customer, { serviceId, price: await shownPrice(serviceId), departureId: '', startsOn: comingDay(5), people: '1', note: '' });
     const mine = () => rows(sql`SELECT 1 FROM notifications WHERE account_id = ${customer.accountId}`);
     await remindCustomers();
     expect(await mine()).toEqual([]);

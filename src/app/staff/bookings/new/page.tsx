@@ -42,6 +42,8 @@ export default async function NewBookingPage({ searchParams }: PageProps<'/staff
         {service && service.price !== null && (
           <Form action={bookForCustomerAction}>
             {ids}
+            <p className="text-lg">{showMoney(service.price)} for each person.</p>
+            <input type="hidden" name="price" value={service.price} />
             <DayField service={service} />
             <Field name="people" label="How many people?" inputMode="numeric" defaultValue="2" required maxLength={2} />
             <TextArea name="note" label="Note" hint="The customer sees it too." maxLength={1000} rows={3} />

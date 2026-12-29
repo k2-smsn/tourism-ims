@@ -8,8 +8,8 @@ import { requireActor } from '../../_lib/session';
 
 export async function bookForCustomerAction(_: FormState, form: FormData): Promise<FormState> {
   const actor = await requireActor();
-  return answer(form, async ({ customerId, serviceId, departureId, startsOn, people, note }) => {
-    const id = await bookForCustomer(actor, { customerId, serviceId, departureId, startsOn, people, note });
+  return answer(form, async ({ customerId, serviceId, price, departureId, startsOn, people, note }) => {
+    const id = await bookForCustomer(actor, { customerId, serviceId, price, departureId, startsOn, people, note });
     redirect(`/staff/bookings?id=${id}`);
   });
 }

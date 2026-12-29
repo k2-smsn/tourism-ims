@@ -10,7 +10,7 @@ import {
 } from '@/modules/travelers';
 import { database } from '@/platform/database';
 import { attackActions, fitsName, fitsText } from '../support/attacks';
-import { addBooking, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO } from '../support/shop';
+import { addBooking, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO, shownPrice } from '../support/shop';
 import { addPerson, daysLater, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
@@ -24,7 +24,7 @@ const noPassport = { ...details, passportNumber: '', passportExpiresOn: '' };
 async function tripOf(actor: TestPerson): Promise<number> {
   if (actor.role === 'travel_staff') return (await addWalkIn(actor, ['passport', 'visa'])).bookingId;
   const serviceId = await addTrip('any_date', { documents: ['passport', 'visa'] });
-  return bookTrip(actor, { serviceId, departureId: '', startsOn: comingDay(60), people: '2', note: '' });
+  return bookTrip(actor, { serviceId, price: await shownPrice(serviceId), departureId: '', startsOn: comingDay(60), people: '2', note: '' });
 }
 async function listed(actor: TestPerson, bookingId?: number): Promise<{ bookingId: number; travelerId: number }> {
   const id = bookingId ?? (await tripOf(actor));

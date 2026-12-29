@@ -110,7 +110,8 @@ async function lockToAnswer(tx: Change, actor: Actor, id: number): Promise<Quota
   return { ...quotation, byStaff, online: customer?.online !== false };
 }
 
-export async function acceptQuotation(actor: Actor, input: { quotationId: unknown }): Promise<number> {
+// Every sending has another last moment, so `validUntil` tells which price and plan were on the page.
+export async function acceptQuotation(actor: Actor, input: { quotationId: unknown; validUntil: unknown }): Promise<number> {
   requireOneOf(actor, 'trips.own', 'quotations.manage');
   const id = readId(input.quotationId, 'a quotation');
   return change(async (tx) => {
@@ -120,6 +121,9 @@ export async function acceptQuotation(actor: Actor, input: { quotationId: unknow
       throw new Refusal(quotation.status === 'sent' ? 'This price is no longer valid. Ask for a new one.' : 'There is no price yet.');
     }
     if (quotation.startsOn <= today()) throw new Refusal('The first day of this trip has passed. Please ask again.');
+    if (input.validUntil !== quotation.validUntil?.toISOString()) {
+      throw new Refusal('The office sent this price again after you opened the page. Open it again and look at the price and the plan.');
+    }
     const { customerId, startsOn, endsOn, people, amount, wishes } = quotation;
     const bookingId = await createBooking(tx, actor, {
       service: await serviceById(tx, quotation.serviceId),

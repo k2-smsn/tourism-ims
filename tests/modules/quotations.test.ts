@@ -31,6 +31,12 @@ async function sent(actor: TestPerson, inDays = 40): Promise<number> {
   return quotationId;
 }
 
+// What comes back with the answer of somebody who has the page open.
+async function onPage(quotationId: number) {
+  const { until } = await one<{ until: string | null }>(sql`SELECT valid_until AS until FROM quotations WHERE id = ${quotationId}`);
+  return { quotationId, validUntil: until ? new Date(until).toISOString() : '' };
+}
+
 attackActions(
   'quotations',
   quotations,
@@ -75,7 +81,7 @@ attackActions(
     acceptQuotation: {
       run: acceptQuotation,
       who: ['customer', 'travel_staff'],
-      good: async (actor) => ({ quotationId: await sent(actor as TestPerson) }),
+      good: async (actor) => onPage(await sent(actor as TestPerson)),
       changes: ['bookings', 'invoice_lines', 'invoices', 'quotations'],
     },
     declineQuotation: {
@@ -117,7 +123,7 @@ describe('a price', () => {
   it('becomes a booking with exactly that price and those days', async () => {
     const customer = await addPerson('customer');
     const quotationId = await sent(customer);
-    const bookingId = await acceptQuotation(customer, { quotationId });
+    const bookingId = await acceptQuotation(customer, await onPage(quotationId));
     const [trip] = await listOwnTrips(customer);
     expect(trip).toMatchObject({ id: bookingId, status: 'pending', people: 12, startsOn: comingDay(40), endsOn: comingDay(43) });
     expect(trip?.balance.total).toBe(9_600_000);
@@ -127,11 +133,12 @@ describe('a price', () => {
   it('is accepted once, also with a double click', async () => {
     const customer = await addPerson('customer');
     const quotationId = await sent(customer);
-    const both = await Promise.allSettled([1, 2].map(() => acceptQuotation(customer, { quotationId })));
+    const seen = await onPage(quotationId);
+    const both = await Promise.allSettled([1, 2].map(() => acceptQuotation(customer, seen)));
     expect(both.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
     expect(await listOwnTrips(customer)).toHaveLength(1);
     for (const work of [
-      () => acceptQuotation(customer, { quotationId }),
+      async () => acceptQuotation(customer, await onPage(quotationId)),
       () => declineQuotation(customer, { quotationId, reason: '' }),
       async () => sendQuotation(await staff(), { quotationId, ...offer }),
     ]) {
@@ -139,19 +146,35 @@ describe('a price', () => {
     }
   });
 
+  it('is accepted only as it was on the page', async () => {
+    const customer = await addPerson('customer');
+    const quotationId = await sent(customer);
+    for (const other of [{ ...offer, amount: '196,000' }, { ...offer, amount: '196,000', plan: 'Two days on the bus' }]) {
+      const seen = await onPage(quotationId);
+      // Two prices that are sent within the same moment would have the same end.
+      await new Promise((done) => setTimeout(done, 5));
+      await sendQuotation(await staff(), { quotationId, ...other });
+      const { refusal, changed } = await outcomeOf(() => acceptQuotation(customer, seen));
+      expect(refusal).toMatch(/sent this price again/);
+      expect(changed).toEqual([]);
+    }
+    await acceptQuotation(customer, await onPage(quotationId));
+    expect((await listOwnTrips(customer))[0]?.balance.total).toBe(19_600_000);
+  });
+
   it('is good for seven days, and sending it again starts them anew', async () => {
     const customer = await addPerson('customer');
     const quotationId = await sent(customer);
     await daysLater(7, async () => {
       expect(await findOwnQuotation(customer, quotationId)).toMatchObject({ state: 'expired' });
-      const { refusal, changed } = await outcomeOf(() => acceptQuotation(customer, { quotationId }));
+      const { refusal, changed } = await outcomeOf(async () => acceptQuotation(customer, await onPage(quotationId)));
       expect(refusal).toMatch(/no longer valid/);
       expect(changed).toEqual([]);
       const has = async (state: string) => (await listQuotations(await staff(), { state })).quotations.some(({ id }) => id === quotationId);
       expect([await has('expired'), await has('sent'), await has('king')]).toEqual([true, false, false]);
       await sendQuotation(await staff(), { quotationId, ...offer, amount: '90,000' });
       expect([await has('expired'), await has('sent')]).toEqual([false, true]);
-      await acceptQuotation(customer, { quotationId });
+      await acceptQuotation(customer, await onPage(quotationId));
     });
     expect((await listOwnTrips(customer))[0]?.balance.total).toBe(9_000_000);
   });
@@ -159,10 +182,10 @@ describe('a price', () => {
   it('is not accepted before it exists, or after the first day', async () => {
     const customer = await addPerson('customer');
     const waiting = await asked(customer);
-    expect(await refusalOf(() => acceptQuotation(customer, { quotationId: waiting }))).toMatch(/no price yet/);
+    expect(await refusalOf(async () => acceptQuotation(customer, await onPage(waiting)))).toMatch(/no price yet/);
     const soon = await sent(customer, 3);
     await daysLater(3, async () => {
-      expect(await refusalOf(() => acceptQuotation(customer, { quotationId: soon }))).toMatch(/has passed/);
+      expect(await refusalOf(async () => acceptQuotation(customer, await onPage(soon)))).toMatch(/has passed/);
       expect(await refusalOf(async () => sendQuotation(await staff(), { quotationId: soon, ...offer }))).toMatch(/has passed/);
     });
   });
@@ -172,7 +195,7 @@ describe('a price', () => {
     const stranger = await addPerson('customer');
     expect(await findOwnQuotation(stranger, quotationId)).toBeNull();
     expect(await listOwnQuotations(stranger)).toEqual([]);
-    for (const work of [() => acceptQuotation(stranger, { quotationId }), () => declineQuotation(stranger, { quotationId, reason: '' })]) {
+    for (const work of [async () => acceptQuotation(stranger, await onPage(quotationId)), () => declineQuotation(stranger, { quotationId, reason: '' })]) {
       const { refusal, changed } = await outcomeOf<unknown>(work);
       expect(refusal).toMatch(/does not exist/);
       expect(changed).toEqual([]);
@@ -181,14 +204,14 @@ describe('a price', () => {
 
   it('is never accepted by staff for somebody with an account', async () => {
     const quotationId = await sent(await addPerson('customer'));
-    expect(await refusalOf(async () => acceptQuotation(await staff(), { quotationId }))).toMatch(/has an account/);
+    expect(await refusalOf(async () => acceptQuotation(await staff(), await onPage(quotationId)))).toMatch(/has an account/);
   });
 
   it('is accepted by staff while the account of the customer is closed', async () => {
     const customer = await addPerson('customer');
     const quotationId = await sent(customer);
     await rows(sql`UPDATE accounts SET status = 'inactive' WHERE id = ${customer.accountId}`);
-    await acceptQuotation(await staff(), { quotationId });
+    await acceptQuotation(await staff(), await onPage(quotationId));
     expect(await listOwnTrips(customer)).toHaveLength(1);
   });
 
@@ -210,7 +233,7 @@ describe('a price', () => {
   it('is decided with what is true after a change that is going on', async () => {
     const customer = await addPerson('customer');
     const quotationId = await sent(customer);
-    const refusal = await whileChanging(sql`UPDATE quotations SET status = 'declined' WHERE id = ${quotationId}`, () => acceptQuotation(customer, { quotationId }));
+    const refusal = await whileChanging(sql`UPDATE quotations SET status = 'declined' WHERE id = ${quotationId}`, async () => acceptQuotation(customer, await onPage(quotationId)));
     expect(refusal).toMatch(/already declined/);
     expect(await one(sql`SELECT count(*)::int AS total FROM bookings WHERE customer_id = ${customer.customerId}`)).toEqual({ total: 0 });
   });

@@ -67,6 +67,7 @@ else is **Needs work**.
 - A request that still waits when the trip is completed is closed by itself, with a note that the customer can read.
 - Rescheduling moves the due dates and open tasks with the trip, and can add a fee of PHP 500.
 - Trips can be booked from tomorrow up to two years ahead.
+- A trip is booked at the price that was on the page. When the price changed since then, the new one has to be looked at first.
 
 ## Money
 
@@ -107,7 +108,8 @@ else is **Needs work**.
 ## Quotations
 
 - Only services on request are priced with a quotation. It is valid for seven days.
-- The price of a sent quotation changes only by sending it again.
+- The price of a sent quotation changes only by sending it again. Somebody who still has the earlier one open cannot accept it
+  any more.
 - A customer has up to five quotation requests waiting. A quotation covers up to 100 people.
 
 ## Reports

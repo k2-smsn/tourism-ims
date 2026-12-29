@@ -8,8 +8,8 @@ import { requireActor } from '../../_lib/session';
 
 export async function acceptQuotationAction(_: FormState, form: FormData): Promise<FormState> {
   const actor = await requireActor();
-  return answer(form, async ({ quotationId }) => {
-    const id = await acceptQuotation(actor, { quotationId });
+  return answer(form, async ({ quotationId, validUntil }) => {
+    const id = await acceptQuotation(actor, { quotationId, validUntil });
     redirect(actor.permissions.has('trips.own') ? `/my-trips/${id}` : `/staff/bookings?id=${id}`);
   });
 }

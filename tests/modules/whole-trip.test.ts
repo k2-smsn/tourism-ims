@@ -13,7 +13,7 @@ import { reportMoney, reportTrips } from '@/modules/reports';
 import { addSupplier } from '@/modules/suppliers';
 import { addTraveler, checkDocument, listGroup, listTravelers, sendDocument } from '@/modules/travelers';
 import { addDays, today } from '@/platform/clock';
-import { PHOTO } from '../support/shop';
+import { PHOTO, shownPrice } from '../support/shop';
 import { clearMails, daysLater, linkIn, mails, PASSWORD, refusalOf } from '../support/world';
 
 const visitor = { address: '203.0.113.9' };
@@ -54,7 +54,7 @@ it('one person for each job brings a trip from an empty system to its end', asyn
   await requestSignUp(visitor, { email: 'lia@travelers.example' });
   await finishSignUp(visitor, { link: linkIn((await mails())[0]), name: 'Lia Santos', password: PASSWORD, agreed: 'yes' });
   const customer = await enter('lia@travelers.example');
-  const bookingId = await bookTrip(customer, { serviceId, departureId, startsOn: '', people: '1', note: '' });
+  const bookingId = await bookTrip(customer, { serviceId, price: await shownPrice(serviceId), departureId, startsOn: '', people: '1', note: '' });
   const invoiceId = (await findBooking(staff, bookingId))?.booking.invoiceId;
   const pay = async (amount: string, reference: string) => {
     await sendProof(customer, { invoiceId, amount, reference, file: PHOTO });

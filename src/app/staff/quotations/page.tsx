@@ -87,11 +87,11 @@ export default async function QuotationsPage({ searchParams }: PageProps<'/staff
 }
 
 function QuotationDetail({ actor, quotation }: { actor: Actor; quotation: QuotationView }) {
-  const { state, customer, service, amount, plan } = quotation;
+  const { state, customer, service, amount, plan, validUntil } = quotation;
   const manages = actor.permissions.has('quotations.manage') && state !== 'accepted' && state !== 'declined';
   const hidden = <input type="hidden" name="quotationId" value={quotation.id} />;
   return (
-    <div className="grid gap-8" key={`${quotation.id} ${state} ${amount}`}>
+    <div className="grid gap-8" key={`${quotation.id} ${state} ${amount} ${validUntil?.toISOString()}`}>
       <div className="px-1">
         <Status tone={quotationStates[state].tone}>{quotationStates[state].label}</Status>
         <h2 className="mt-2 text-2xl">{service.name}</h2>
@@ -120,6 +120,7 @@ function QuotationDetail({ actor, quotation }: { actor: Actor; quotation: Quotat
           {state === 'sent' && amount !== null && !customer.online && (
             <Sheet open="Customer accepts" look="quiet" size="small" title={`${customer.name} accepts ${showMoney(amount)}?`} intro="This customer cannot do it online, so you accept the price for them. The trip is booked now." action={acceptQuotationAction} submit="Book the trip">
               {hidden}
+              <input type="hidden" name="validUntil" value={validUntil?.toISOString()} />
             </Sheet>
           )}
           <Sheet open="Decline" look="danger" size="small" danger title="Decline this request?" action={declineQuotationAction} submit="Decline it">

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { findOwnInvoice } from '@/modules/billing';
-import { findOwnTrip, type BookingView, type ChangeRequest } from '@/modules/bookings';
+import { findOwnTrip, isActive, type BookingView, type ChangeRequest } from '@/modules/bookings';
 import { proofsOfInvoice } from '@/modules/payment-proofs';
 import { readinessOf } from '@/modules/readiness';
 import { showMoney } from '@/platform/money';
@@ -35,7 +35,7 @@ export default async function MyTripPage({ params }: PageProps<'/my-trips/[id]'>
   ]);
   if (!invoice) notFound();
   const { service, balance } = booking;
-  const active = booking.status === 'pending' || booking.status === 'confirmed';
+  const active = isActive(booking);
   return (
     <SignedInFrame actor={actor}>
       <Scene name={service.scene} className={`h-48 w-full rounded-panel sm:h-64 ${booking.status === 'cancelled' ? 'grayscale' : ''}`} />

@@ -1,4 +1,4 @@
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { announce } from '@/modules/events';
@@ -6,8 +6,8 @@ import { today } from '@/platform/clock';
 import { change, database, type Change } from '@/platform/database';
 import { readId, readLines } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
-import { lockDeparture, messagesOf, nameOf, withNames, type DepartureView } from './planning';
-import { departures, messages, type Departure, type GroupMessage } from './tables';
+import { lockDeparture, messagesOf, nameOf, requirePlanned, withNames, type DepartureView } from './planning';
+import { departures, messages, PLANNED_STATUSES, type Departure, type GroupMessage } from './tables';
 
 // THE WORK OF THE GUIDE
 
@@ -16,7 +16,7 @@ export async function listOwnDepartures(actor: Actor): Promise<(DepartureView & 
   const rows = await database()
     .select()
     .from(departures)
-    .where(and(eq(departures.guideId, actor.accountId), ne(departures.status, 'cancelled'), ne(departures.status, 'completed')))
+    .where(and(eq(departures.guideId, actor.accountId), inArray(departures.status, PLANNED_STATUSES)))
     .orderBy(asc(departures.startsOn));
   const views = await withNames(database(), rows);
   return Promise.all(views.map(async (view) => ({ ...view, messages: await messagesOf(database(), view.id) })));
@@ -27,7 +27,7 @@ async function lockLedBy(tx: Change, actor: Actor, id: number): Promise<Departur
   const departure = await lockDeparture(tx, id);
   const leads = departure.guideId ? departure.guideId === actor.accountId : actor.permissions.has('departures.manage');
   if (!leads) throw new Refusal(departure.guideId ? 'Only the guide of this departure can do this.' : 'This departure has no guide yet.');
-  if (!['open', 'closed'].includes(departure.status)) throw new Refusal(`This departure is ${departure.status}.`);
+  requirePlanned(departure);
   return departure;
 }
 

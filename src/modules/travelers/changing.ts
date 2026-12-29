@@ -2,7 +2,7 @@ import { and, count, eq, sql } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { announce } from '@/modules/events';
-import { lockBooking, type BookingView } from '@/modules/bookings';
+import { lockBooking, requireActive, type BookingView } from '@/modules/bookings';
 import { DOCUMENTS } from '@/modules/catalog';
 import { addDays, today } from '@/platform/clock';
 import { change, type Change } from '@/platform/database';
@@ -23,7 +23,7 @@ async function lockTrip(tx: Change, actor: Actor, bookingId: number): Promise<Bo
     throw new Refusal('This customer has an account and enters the details there.');
   }
   const booking = await lockBooking(tx, bookingId);
-  if (booking.status !== 'pending' && booking.status !== 'confirmed') throw new Refusal(`This trip is ${booking.status}.`);
+  requireActive(booking);
   if (booking.startsOn <= today()) throw new Refusal('This trip has already started.');
   return trip;
 }

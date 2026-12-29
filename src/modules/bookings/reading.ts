@@ -7,7 +7,7 @@ import { endOf, startOf, today, type Day } from '@/platform/clock';
 import { database, type Queries } from '@/platform/database';
 import { readId } from '@/platform/input';
 import { pageOf, type Pages } from '@/platform/lists';
-import { BOOKING_STATUSES, bookings, requests, type Booking, type ChangeRequest } from './tables';
+import { ACTIVE_STATUSES, BOOKING_STATUSES, bookings, requests, type Booking, type ChangeRequest } from './tables';
 
 export interface BookingView extends Booking {
   service: Service;
@@ -92,7 +92,7 @@ export async function comingBookings(from: Queries): Promise<BookingView[]> {
   const rows = await from
     .select()
     .from(bookings)
-    .where(and(inArray(bookings.status, ['pending', 'confirmed']), gte(bookings.endsOn, today())))
+    .where(and(inArray(bookings.status, ACTIVE_STATUSES), gte(bookings.endsOn, today())))
     .orderBy(asc(bookings.startsOn), asc(bookings.id));
   return withDetails(from, rows);
 }

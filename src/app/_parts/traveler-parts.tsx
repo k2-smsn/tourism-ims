@@ -1,5 +1,5 @@
 import type { Actor } from '@/modules/access';
-import type { BookingView } from '@/modules/bookings';
+import { isActive, type BookingView } from '@/modules/bookings';
 import type { DocumentKind } from '@/modules/catalog';
 import { DAYS_KEPT, listTravelers, type TravelDocument, type TravelerView } from '@/modules/travelers';
 import { today } from '@/platform/clock';
@@ -33,7 +33,7 @@ export async function TravelersPanel({ actor, booking }: { actor: Actor; booking
       </Panel>
     );
   }
-  const active = booking.status === 'pending' || booking.status === 'confirmed';
+  const active = isActive(booking);
   const rights: Rights = {
     enters: active && booking.startsOn > today() && (own || booking.customer.accountId === null),
     checks: active && actor.permissions.has('travelers.check'),

@@ -127,7 +127,7 @@ attackActions(
   },
   [
     'bookingOfInvoice', 'bookingsByIds', 'bookingsMadeBetween', 'bookingsOfDepartures', 'comingBookings', 'createBooking', 'lockBooking',
-    'onDepartureCancelled', 'onInvoiceChanged', 'onOrderCompleted', 'releaseUnpaidBookings', 'waitingRequests',
+    'onDepartureCancelled', 'onInvoiceChanged', 'isActive', 'onOrderCompleted', 'releaseUnpaidBookings', 'requireActive', 'waitingRequests',
   ],
 );
 

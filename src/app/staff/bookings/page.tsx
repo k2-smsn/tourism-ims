@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Link } from '@/ui/link';
 import type { Actor } from '@/modules/access';
 import { findInvoice } from '@/modules/billing';
-import { findBooking, listBookings, type BookingView, type ChangeRequest } from '@/modules/bookings';
+import { findBooking, isActive, listBookings, type BookingView, type ChangeRequest } from '@/modules/bookings';
 import { proofsOfInvoice } from '@/modules/payment-proofs';
 import { readinessOf } from '@/modules/readiness';
 import { readSettings } from '@/modules/settings';
@@ -94,7 +94,7 @@ export default async function BookingsPage({ searchParams }: PageProps<'/staff/b
 
 async function BookingDetail({ actor, booking, requests }: { actor: Actor; booking: BookingView; requests: ChangeRequest[] }) {
   const { service, customer, balance } = booking;
-  const active = booking.status === 'pending' || booking.status === 'confirmed';
+  const active = isActive(booking);
   const manages = active && actor.permissions.has('bookings.manage');
   // Staff send a payment only for somebody who cannot do it online.
   const sends = active && customer.accountId === null && actor.permissions.has('payments.send');

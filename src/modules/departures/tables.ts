@@ -2,6 +2,8 @@ import { bigint, date, integer, pgEnum, pgTable, text, timestamp } from 'drizzle
 
 export const DEPARTURE_STATUSES = ['open', 'closed', 'completed', 'cancelled'] as const;
 export type DepartureStatus = (typeof DEPARTURE_STATUSES)[number];
+// A departure that is neither over nor cancelled.
+export const PLANNED_STATUSES = ['open', 'closed'] as const satisfies readonly DepartureStatus[];
 
 const number = (name: string) => bigint(name, { mode: 'number' });
 const time = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();

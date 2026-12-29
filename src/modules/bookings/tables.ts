@@ -3,6 +3,10 @@ import { bigint, date, integer, pgEnum, pgTable, text, timestamp } from 'drizzle
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+// A booking that is neither completed nor cancelled. Only such a booking can still change.
+export const ACTIVE_STATUSES = ['pending', 'confirmed'] as const satisfies readonly BookingStatus[];
+export const isActive = ({ status }: { status: BookingStatus }): boolean => ACTIVE_STATUSES.some((one) => one === status);
+
 const number = (name: string) => bigint(name, { mode: 'number' });
 const time = (name: string) => timestamp(name, { withTimezone: true }).notNull();
 

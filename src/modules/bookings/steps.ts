@@ -12,7 +12,7 @@ import { readComingDay, readId } from '@/platform/input';
 import type { Centavos } from '@/platform/money';
 import { Refusal } from '@/platform/refusal';
 import { plural, showDate } from '@/platform/words';
-import { bookings, requests, type Booking } from './tables';
+import { bookings, isActive, requests, type Booking } from './tables';
 
 // THE STEPS OF A BOOKING
 // Everybody who may do a step uses the same function, so a rule is the same for customers, staff and jobs. The order of
@@ -98,7 +98,7 @@ export async function lockBooking(tx: Change, id: number, nextDepartureId: numbe
 }
 
 export function requireActive(booking: Booking): void {
-  if (!['pending', 'confirmed'].includes(booking.status)) throw new Refusal(`This booking is ${booking.status}.`);
+  if (!isActive(booking)) throw new Refusal(`This booking is ${booking.status}.`);
 }
 
 export async function confirm(tx: Change, who: Person, booking: Booking, reason: string): Promise<void> {

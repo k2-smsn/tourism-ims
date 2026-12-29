@@ -1,5 +1,5 @@
 import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
-import { bookingsByIds, comingBookings, type BookingView } from '@/modules/bookings';
+import { bookingsByIds, comingBookings, isActive, type BookingView } from '@/modules/bookings';
 import { departuresByIds } from '@/modules/departures';
 import { ordersOfBookings } from '@/modules/orders';
 import { travelersOfBookings } from '@/modules/travelers';
@@ -36,9 +36,8 @@ export async function readinessOf(actor: Actor, bookingId: number): Promise<Read
   requireOneOf(actor, 'trips.own', 'bookings.view');
   const booking = (await bookingsByIds(database(), [bookingId])).get(bookingId);
   const allowed = actor.permissions.has('bookings.view') || booking?.customer.accountId === actor.accountId;
-  const active = booking?.status === 'pending' || booking?.status === 'confirmed';
   // A trip that ended has nothing left to prepare, also when nobody finished it yet.
-  if (!allowed || !active || booking.endsOn < today()) return null;
+  if (!allowed || !booking || !isActive(booking) || booking.endsOn < today()) return null;
   return (await judgeAll([booking])).get(bookingId) ?? null;
 }
 

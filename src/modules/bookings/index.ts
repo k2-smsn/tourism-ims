@@ -5,5 +5,5 @@ export {
   bookingOfInvoice, bookingsByIds, bookingsMadeBetween, bookingsOfDepartures, comingBookings, findBooking, findOwnTrip,
   listBookings, listOwnTrips, waitingRequests, type BookingView,
 } from './reading';
-export { createBooking, lockBooking } from './steps';
-export { BOOKING_STATUSES, type Booking, type BookingStatus, type ChangeRequest } from './tables';
+export { createBooking, lockBooking, requireActive } from './steps';
+export { BOOKING_STATUSES, isActive, type Booking, type BookingStatus, type ChangeRequest } from './tables';

@@ -4,7 +4,7 @@ import { balanceOf } from '@/modules/billing';
 import { clock } from '@/platform/clock';
 import { change, database, type Change } from '@/platform/database';
 import { cancel, confirm, lockBooking, nameOf } from './steps';
-import { bookings } from './tables';
+import { ACTIVE_STATUSES, bookings, isActive } from './tables';
 
 // WHAT HAPPENS BY ITSELF
 
@@ -23,11 +23,11 @@ export async function onDepartureCancelled(
   const rows = await tx
     .select({ id: bookings.id })
     .from(bookings)
-    .where(and(eq(bookings.departureId, departureId), inArray(bookings.status, ['pending', 'confirmed'])))
+    .where(and(eq(bookings.departureId, departureId), inArray(bookings.status, ACTIVE_STATUSES)))
     .orderBy(asc(bookings.id));
   for (const { id } of rows) {
     const booking = await lockBooking(tx, id);
-    if (booking.status === 'cancelled') continue;
+    if (!isActive(booking)) continue;
     await cancel(tx, who, booking, { refundPercent: 100, reason });
   }
 }

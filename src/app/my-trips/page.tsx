@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Link } from '@/ui/link';
-import { listOwnTrips, type BookingView } from '@/modules/bookings';
+import { isActive, listOwnTrips, type BookingView } from '@/modules/bookings';
 import { listOwnQuotations } from '@/modules/quotations';
 import { today } from '@/platform/clock';
 import { plural, showDates } from '@/platform/words';
@@ -19,7 +19,7 @@ export default async function MyTripsPage() {
   const [trips, quotations] = await Promise.all([listOwnTrips(actor), listOwnQuotations(actor)]);
   // An accepted price lives on as a trip.
   const asked = quotations.filter(({ state }) => state !== 'accepted').slice(0, 10);
-  const coming = trips.filter((trip) => ['pending', 'confirmed'].includes(trip.status) && trip.endsOn >= today());
+  const coming = trips.filter((trip) => isActive(trip) && trip.endsOn >= today());
   const other = trips.filter((trip) => !coming.includes(trip)).reverse();
   return (
     <SignedInFrame actor={actor}>

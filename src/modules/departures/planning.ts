@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, lte, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { serviceById, servicesByIds, type Service } from '@/modules/catalog';
@@ -10,7 +10,7 @@ import { change, database, isDuplicate, type Change, type Queries } from '@/plat
 import { optional, readChoice, readComingDay, readId, readText, readWhole } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
 import { showDate } from '@/platform/words';
-import { departures, messages, type Departure, type GroupMessage } from './tables';
+import { departures, messages, PLANNED_STATUSES, type Departure, type GroupMessage } from './tables';
 
 // READING
 
@@ -70,8 +70,8 @@ export async function lockDeparture(tx: Change, id: number): Promise<Departure> 
 }
 
 // A departure can be planned until it is over.
-function requirePlanned(departure: Departure): void {
-  if (!['open', 'closed'].includes(departure.status)) throw new Refusal(`This departure is ${departure.status}.`);
+export function requirePlanned(departure: Departure): void {
+  if (!PLANNED_STATUSES.some((status) => status === departure.status)) throw new Refusal(`This departure is ${departure.status}.`);
 }
 
 export const nameOf = async (from: Queries, departure: Departure) =>
@@ -220,7 +220,7 @@ export async function onStaffLeavesRole(tx: Change, _: unknown, { accountId, nam
   const rows = await tx
     .select()
     .from(departures)
-    .where(and(eq(departures.guideId, accountId), ne(departures.status, 'cancelled'), ne(departures.status, 'completed')))
+    .where(and(eq(departures.guideId, accountId), inArray(departures.status, PLANNED_STATUSES)))
     .limit(1);
   if (rows.length > 0) throw new Refusal(`${name} still guides a departure. Give it to another guide first.`);
 }

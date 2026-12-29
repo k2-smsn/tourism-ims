@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gt, gte, inArray, lt, lte, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { servicesByIds, type Service } from '@/modules/catalog';
-import { customerIdsNamed, customerOf, customersByIds, type Customer } from '@/modules/customers';
+import { customerOf, customersByIds, ofCustomerNamed, type Customer } from '@/modules/customers';
 import { clock, endOf, startOf, type Day } from '@/platform/clock';
 import { database, type Queries } from '@/platform/database';
 import { readId } from '@/platform/input';
@@ -42,7 +42,7 @@ export async function listQuotations(
   const from = database();
   const where = and(
     filter.state ? inState(filter.state) : undefined,
-    filter.search ? inArray(quotations.customerId, await customerIdsNamed(from, filter.search)) : undefined,
+    filter.search ? ofCustomerNamed(from, quotations.customerId, filter.search) : undefined,
   );
   const [found] = await from.select({ total: count() }).from(quotations).where(where);
   const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);

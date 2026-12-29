@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, exists, gte, inArray, lt, or, type SQL } fro
 import { requirePermission, type Actor } from '@/modules/access';
 import { balancesOf, type Balance } from '@/modules/billing';
 import { servicesByIds, type Service } from '@/modules/catalog';
-import { customerIdsNamed, customerOf, customersByIds, type Customer } from '@/modules/customers';
+import { customerOf, customersByIds, ofCustomerNamed, type Customer } from '@/modules/customers';
 import { endOf, startOf, today, type Day } from '@/platform/clock';
 import { database, type Queries } from '@/platform/database';
 import { readId } from '@/platform/input';
@@ -44,7 +44,7 @@ export async function listBookings(
   }
   if (filter.search) {
     const number = /^\d{1,9}$/.test(filter.search.trim()) ? Number(filter.search) : 0;
-    conditions.push(or(eq(bookings.id, number), inArray(bookings.customerId, await customerIdsNamed(from, filter.search))));
+    conditions.push(or(eq(bookings.id, number), ofCustomerNamed(from, bookings.customerId, filter.search)));
   }
   const where = and(...conditions);
   const [found] = await from.select({ total: count() }).from(bookings).where(where);

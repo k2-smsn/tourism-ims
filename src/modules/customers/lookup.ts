@@ -1,4 +1,5 @@
-import { eq, ilike, inArray } from 'drizzle-orm';
+import { eq, ilike, inArray, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Actor } from '@/modules/access';
 import { closedAccounts } from '@/modules/identity';
 import type { Change, Queries } from '@/platform/database';
@@ -21,10 +22,10 @@ export async function customersByIds(from: Queries, ids: number[]): Promise<Map<
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-// The numbers of the customers whose name fits a search.
-export async function customerIdsNamed(from: Queries, search: string): Promise<number[]> {
-  const rows = await from.select({ id: customers.id }).from(customers).where(ilike(customers.name, containing(search)));
-  return rows.map((row) => row.id);
+// Says in a query that a record belongs to a customer whose name fits a search. The database compares them itself, so any
+// number of customers can fit.
+export function ofCustomerNamed(from: Queries, customerId: AnyPgColumn, search: string): SQL {
+  return inArray(customerId, from.select({ id: customers.id }).from(customers).where(ilike(customers.name, containing(search))));
 }
 
 // The customer behind a signed-in account.

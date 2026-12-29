@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import * as customers from '@/modules/customers';
 import {
-  addCustomer, customerIdsNamed, customerOf, customersByIds, editCustomer, editOwnProfile, findCustomer, listCustomers,
+  addCustomer, customerOf, customersByIds, editCustomer, editOwnProfile, findCustomer, listCustomers,
   lockCustomer, readOwnProfile,
 } from '@/modules/customers';
 import { finishSignUp, readOwnAccount, requestSignUp } from '@/modules/identity';
@@ -53,7 +53,7 @@ attackActions(
       accepts: fits,
     },
   },
-  ['customerIdsNamed', 'customerOf', 'customersByIds', 'lockCustomer', 'onCustomerSignedUp'],
+  ['customerOf', 'customersByIds', 'lockCustomer', 'ofCustomerNamed', 'onCustomerSignedUp'],
 );
 
 async function signUp(email: string) {
@@ -150,7 +150,6 @@ describe('customers', () => {
     expect(await refusalOf(async () => customerOf(database(), await addPerson('manager')))).toMatch(/only for customers/);
     expect((await customersByIds(database(), [customer.customerId, 0])).size).toBe(1);
     expect((await customersByIds(database(), [])).size).toBe(0);
-    expect(await customerIdsNamed(database(), customer.name)).toContain(customer.customerId);
     expect(await refusalOf(() => change((tx) => lockCustomer(tx, 999_999)))).toMatch(/does not exist/);
     let name = '';
     await whileChanging(sql`UPDATE customers SET name = 'Corrected Name' WHERE id = ${customer.customerId}`, async () => {

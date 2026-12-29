@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, exists, ilike, inArray, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, ilike, or, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
-import { customerIdsNamed, customerOf, customersByIds } from '@/modules/customers';
+import { customerOf, customersByIds, ofCustomerNamed } from '@/modules/customers';
 import { announce } from '@/modules/events';
 import { clock } from '@/platform/clock';
 import { change, database, type Queries } from '@/platform/database';
@@ -39,7 +39,7 @@ export async function listInvoices(
   if (filter.show === 'refunds') conditions.push(waitingRefund(from));
   if (filter.show === 'cancelled') conditions.push(eq(invoices.status, 'cancelled'));
   if (filter.search) {
-    conditions.push(or(ilike(invoices.title, containing(filter.search)), inArray(invoices.customerId, await customerIdsNamed(from, filter.search))));
+    conditions.push(or(ilike(invoices.title, containing(filter.search)), ofCustomerNamed(from, invoices.customerId, filter.search)));
   }
   const where = and(...conditions);
   const [found] = await from.select({ total: count() }).from(invoices).where(where);

@@ -1,5 +1,5 @@
 import type { BookingView } from '@/modules/bookings';
-import type { DocumentKind } from '@/modules/catalog';
+import { documentWords } from '@/modules/catalog';
 import type { OrderView } from '@/modules/orders';
 import type { TravelerView } from '@/modules/travelers';
 import { addDays, daysBetween, today, type Day } from '@/platform/clock';
@@ -62,8 +62,6 @@ export function monthsAfter(day: Day, months: number): Day {
   const lastDate = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month - 1 + months, Math.min(date, lastDate))).toISOString().slice(0, 10);
 }
-
-const documentWords: Record<DocumentKind, string> = { id: 'ID', passport: 'passport', visa: 'visa' };
 
 function checkDocuments({ booking, travelers }: TripFacts): Finding {
   const needed = booking.service.documents;

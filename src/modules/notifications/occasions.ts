@@ -1,6 +1,6 @@
 import type { Person } from '@/modules/audit';
 import { bookingOfInvoice, bookingsByIds, bookingsOfDepartures, type BookingView } from '@/modules/bookings';
-import { servicesByIds } from '@/modules/catalog';
+import { documentWords, servicesByIds } from '@/modules/catalog';
 import { customersByIds } from '@/modules/customers';
 import { departuresByIds } from '@/modules/departures';
 import type { Events } from '@/modules/events';
@@ -41,7 +41,6 @@ async function tellPayer(tx: Change, who: Person, invoiceId: number, write: (tri
 }
 
 const visitWords = { confirmed: 'is confirmed', moved: 'has a new time', cancelled: 'was cancelled' };
-const documentWords = { id: 'ID', passport: 'passport', visa: 'visa' };
 
 type Writers = { [Name in keyof Events]?: (tx: Change, who: Person, event: Events[Name]) => Promise<void> };
 
@@ -112,7 +111,7 @@ const writers = {
     const customer = (await customersByIds(tx, [customerId])).get(customerId);
     if (!customer) return;
     const when = `${showDate(day)} at ${showHour(hour)}`;
-        const text = change === 'cancelled' ? `It was planned for ${when}.${reason ? ` Reason: ${reason}` : ''}` : `Come to the office on ${when}.`;
+    const text = change === 'cancelled' ? `It was planned for ${when}.${reason ? ` Reason: ${reason}` : ''}` : `Come to the office on ${when}.`;
     if (change !== 'taken over' && !isSelf(who, customer.accountId)) {
       await tellCustomer(tx, who, customer, { title: `Your visit ${visitWords[change]}`, text, path: '/appointments' });
     }

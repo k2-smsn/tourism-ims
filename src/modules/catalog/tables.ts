@@ -10,6 +10,9 @@ export type Scene = (typeof SCENES)[number];
 export type DocumentKind = (typeof DOCUMENTS)[number];
 export type TaskKind = (typeof TASK_KINDS)[number];
 
+// How a document is called inside a sentence.
+export const documentWords: Record<DocumentKind, string> = { id: 'ID', passport: 'passport', visa: 'visa' };
+
 const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
 
 export const services = pgTable('services', {

@@ -78,7 +78,7 @@ export async function requestChange(actor: Actor, input: NewDay & { bookingId: u
         action: kind === 'move' ? 'Ask to move' : 'Ask to cancel',
         subject: 'Bookings',
         subjectId: id,
-        summary: `${await nameOf(tx, booking)}: ${reason}`,
+        summary: await nameOf(tx, booking),
       });
     });
   } catch (error) {

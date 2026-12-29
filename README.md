@@ -71,7 +71,7 @@ Emails are not sent on a local machine. They are written to `.local/mail`.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the database and the app |
-| `npm run jobs` | Runs what belongs to the clock once: unpaid trips, reminders, public pages, waiting emails, old visits, old travel documents, files without a record |
+| `npm run jobs` | Runs what belongs to the clock once: unpaid trips, reminders, public pages, waiting emails, old visits, private details, notes and documents after a trip, files without a record |
 | `npm run typecheck`, `npm run lint` | Check the types and the borders between the parts |
 | `npm test` | Tests every rule against a real PostgreSQL |
 | `npm run build`, then `npm run test:browser` | Tests the built app in a browser |

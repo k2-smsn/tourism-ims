@@ -5,7 +5,7 @@ import { createBooking } from '@/modules/bookings';
 import { serviceById } from '@/modules/catalog';
 import { customerOf, customersByIds, lockCustomer } from '@/modules/customers';
 import { announce } from '@/modules/events';
-import { addDays, hoursFromNow, today } from '@/platform/clock';
+import { addDays, clock, hoursFromNow, today } from '@/platform/clock';
 import { change, type Change } from '@/platform/database';
 import { optional, readComingDay, readId, readLines, readMoney, readText, readWhole } from '@/platform/input';
 import { showMoney } from '@/platform/money';
@@ -128,7 +128,7 @@ export async function acceptQuotation(actor: Actor, input: { quotationId: unknow
     const bookingId = await createBooking(tx, actor, {
       service: await serviceById(tx, quotation.serviceId),
       departureId: null,
-      note: wishes.slice(0, 1000),
+      note: wishes && wishes.slice(0, 1000),
       customerId, startsOn, endsOn, people, amount,
     });
     await tx.update(quotations).set({ status: 'accepted', bookingId }).where(eq(quotations.id, id));
@@ -145,7 +145,7 @@ export async function declineQuotation(actor: Actor, input: { quotationId: unkno
   await change(async (tx) => {
     const quotation = await lockToAnswer(tx, actor, id);
     if (quotation.byStaff && !reason) throw new Refusal('Say why, so the customer understands.', 'reason');
-    await tx.update(quotations).set({ status: 'declined', declineReason: reason }).where(eq(quotations.id, id));
+    await tx.update(quotations).set({ status: 'declined', declineReason: reason, declinedAt: clock.now() }).where(eq(quotations.id, id));
     record(tx, actor, { action: 'Decline quotation', subject: 'Quotations', subjectId: id, summary: await nameOf(tx, quotation) });
     await announce(tx, actor, 'quotation answered', { quotationId: id, customerId: quotation.customerId, serviceId: quotation.serviceId, amount: null, reason });
   });

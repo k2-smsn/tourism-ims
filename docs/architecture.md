@@ -39,8 +39,9 @@ src/ui         design system. Knows no business rules.
    and makes a new one after every change to them. Without a session that the app gave out, no page asks
    the database.
 9. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, renews the public pages, sends
-   waiting emails, forgets old visits, deletes old passport numbers and documents, and removes files that no record points
-   to. Each job can run at any time and as often as wanted, and one failing trip or file does not hold up the others.
+   waiting emails, forgets old visits, deletes private details, notes and documents some time after a trip, and removes
+   files that no record points to. Each job can run at any time and as often as wanted, and one failing trip or file does
+   not hold up the others.
 
 ### How a quiet system wakes
 

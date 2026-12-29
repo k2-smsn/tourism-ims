@@ -2,11 +2,11 @@ import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { bookTrip, cancelBooking } from '@/modules/bookings';
+import { bookTrip, cancelBooking, DAYS_KEPT } from '@/modules/bookings';
 import { assignOrder } from '@/modules/orders';
 import * as travelers from '@/modules/travelers';
 import {
-  addTraveler, checkDocument, DAYS_KEPT, forgetOldPassports, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
+  addTraveler, checkDocument, forgetOldDetails, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
 } from '@/modules/travelers';
 import { database } from '@/platform/database';
 import { attackActions, fitsName, fitsText } from '../support/attacks';
@@ -105,7 +105,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['filesOfTravelers', 'travelersOfBookings', 'forgetOldPassports'],
+  ['filesOfTravelers', 'travelersOfBookings', 'forgetOldDetails'],
 );
 
 describe('travelers', () => {
@@ -324,32 +324,32 @@ describe('a document', () => {
   });
 });
 
-describe('the passports of a trip that is over', () => {
+describe('the details of a trip that is over', () => {
   // The number of days from today to the last day of the trip.
   const lastDayOf = async (bookingId: number) => (await one<{ days: number }>(sql`SELECT ends_on - ${comingDay(0)}::date AS days FROM bookings WHERE id = ${bookingId}`)).days;
   const documentsOf = async (bookingId: number) => (await travelersOfBookings(database(), [bookingId])).get(bookingId)?.[0]?.documents.length;
   // Trips of the other tests would be counted too.
-  const clear = () => daysLater(5000, forgetOldPassports);
+  const clear = () => daysLater(5000, forgetOldDetails);
 
-  it('are deleted after thirty days, with nothing else of the trip', async () => {
+  it('are deleted after thirty days, and only the name stays', async () => {
     await clear();
     const customer = await addPerson('customer');
     const { bookingId, documentId } = await sent(customer);
     const last = await lastDayOf(bookingId);
     const before = await files();
-    const early = await daysLater(last + DAYS_KEPT - 1, () => outcomeOf(forgetOldPassports));
+    const early = await daysLater(last + DAYS_KEPT - 1, () => outcomeOf(forgetOldDetails));
     expect([early.result, early.changed]).toEqual([0, []]);
-    const { result, changed } = await daysLater(last + DAYS_KEPT, () => outcomeOf(forgetOldPassports));
+    const { result, changed } = await daysLater(last + DAYS_KEPT, () => outcomeOf(forgetOldDetails));
     expect([result, changed]).toEqual([1, ['audit_entries', 'audit_tip', 'traveler_documents', 'travelers']]);
     expect(await files()).toBe(before - 1);
     expect(await refusalOf(() => openDocument(customer, documentId))).toMatch(/does not exist/);
     expect((await listTravelers(customer, bookingId))[0]).toMatchObject({
-      name: 'Lia Santos', birthdate: '1990-04-12', needs: 'No fish', emergencyContact: details.emergencyContact, passportNumber: null, passportExpiresOn: null, documents: [],
+      name: 'Lia Santos', birthdate: null, needs: null, emergencyContact: null, passportNumber: null, passportExpiresOn: null, documents: [],
     });
     expect(await one(sql`SELECT person, summary FROM audit_entries ORDER BY id DESC LIMIT 1`)).toEqual({
-      person: 'System', summary: `Booking ${bookingId}: 1 document and 1 passport number, because the trip was over for 30 days`,
+      person: 'System', summary: `Booking ${bookingId}: the details of 1 traveler and 1 document, because the trip was over for 30 days`,
     });
-    const again = await daysLater(last + DAYS_KEPT, () => outcomeOf(forgetOldPassports));
+    const again = await daysLater(last + DAYS_KEPT, () => outcomeOf(forgetOldDetails));
     expect([again.result, again.changed]).toEqual([0, []]);
   });
 
@@ -359,8 +359,8 @@ describe('the passports of a trip that is over', () => {
     const other = await sent(await addPerson('customer'));
     expect(await lastDayOf(bookingId)).toBeGreaterThan(DAYS_KEPT + 5);
     await daysLater(5, async () => cancelBooking(await staff(), { bookingId, by: 'customer', reason: 'Plans' }));
-    expect(await daysLater(DAYS_KEPT + 4, forgetOldPassports)).toBe(0);
-    expect(await daysLater(DAYS_KEPT + 5, forgetOldPassports)).toBe(1);
+    expect(await daysLater(DAYS_KEPT + 4, forgetOldDetails)).toBe(0);
+    expect(await daysLater(DAYS_KEPT + 5, forgetOldDetails)).toBe(1);
     expect(await documentsOf(bookingId)).toBe(0);
     expect(await documentsOf(other.bookingId)).toBe(1);
   });
@@ -370,7 +370,7 @@ describe('the passports of a trip that is over', () => {
     const { bookingId } = await sent(await addPerson('customer'));
     const last = await lastDayOf(bookingId);
     await database().execute(sql`UPDATE bookings SET status = 'cancelled', cancel_reason = 'x', cancelled_at = now() + make_interval(days => ${last + 20}) WHERE id = ${bookingId}`);
-    expect(await daysLater(last + DAYS_KEPT, forgetOldPassports)).toBe(1);
+    expect(await daysLater(last + DAYS_KEPT, forgetOldDetails)).toBe(1);
   });
 
   it('stay when the trip is moved at the same moment', async () => {
@@ -378,7 +378,7 @@ describe('the passports of a trip that is over', () => {
     const { bookingId } = await sent(await addPerson('customer'));
     const last = await lastDayOf(bookingId);
     await daysLater(last + DAYS_KEPT, () =>
-      whileChanging(sql`UPDATE bookings SET ends_on = ends_on + 1 WHERE id = ${bookingId}`, forgetOldPassports),
+      whileChanging(sql`UPDATE bookings SET ends_on = ends_on + 1 WHERE id = ${bookingId}`, forgetOldDetails),
     );
     expect(await documentsOf(bookingId)).toBe(1);
   });
@@ -386,7 +386,7 @@ describe('the passports of a trip that is over', () => {
   it('are deleted once by two runs at the same moment', async () => {
     await clear();
     await sent(await addPerson('customer'));
-    const runs = await daysLater(500, () => Promise.all([forgetOldPassports(), forgetOldPassports()]));
+    const runs = await daysLater(500, () => Promise.all([forgetOldDetails(), forgetOldDetails()]));
     expect(runs.sort()).toEqual([0, 1]);
   });
 
@@ -395,20 +395,35 @@ describe('the passports of a trip that is over', () => {
     const old = await listed(await addPerson('customer'));
     const other = await sent(await addPerson('customer'));
     await database().execute(sql`UPDATE bookings SET ends_on = ends_on + 200 WHERE id = ${other.bookingId}`);
-    expect(await daysLater((await lastDayOf(old.bookingId)) + DAYS_KEPT, forgetOldPassports)).toBe(1);
+    expect(await daysLater((await lastDayOf(old.bookingId)) + DAYS_KEPT, forgetOldDetails)).toBe(1);
     const numberOf = async (bookingId: number) => (await travelersOfBookings(database(), [bookingId])).get(bookingId)?.[0]?.passportNumber;
     expect([await numberOf(old.bookingId), await numberOf(other.bookingId)]).toEqual([null, 'P1234567A']);
     expect(await documentsOf(other.bookingId)).toBe(1);
+  });
+
+  it('are gone for the guide too, also when the trip needed no documents', async () => {
+    await clear();
+    const guide = await addPerson('tour_guide');
+    const departureId = await addTour({ guide });
+    const trip = await addBooking({ departureId });
+    await addTraveler(trip.customer, { ...noPassport, bookingId: trip.bookingId });
+    await pay(trip, '20,000');
+    const last = await lastDayOf(trip.bookingId);
+    const seen = async () => (await listGroup(guide, departureId)).map(({ name, needs, emergencyContact }) => [name, needs, emergencyContact]);
+    expect(await daysLater(last + DAYS_KEPT - 1, forgetOldDetails)).toBe(0);
+    expect(await seen()).toEqual([['Lia Santos', 'No fish', details.emergencyContact]]);
+    expect(await daysLater(last + DAYS_KEPT, forgetOldDetails)).toBe(1);
+    expect(await seen()).toEqual([['Lia Santos', null, null]]);
   });
 
   it('are not reported again when another run was faster', async () => {
     await clear();
     const { bookingId, travelerId } = await sent(await addPerson('customer'));
     const faster = sql`WITH held AS (UPDATE bookings SET note = note WHERE id = ${bookingId}), gone AS (DELETE FROM traveler_documents WHERE traveler_id = ${travelerId})
-      UPDATE travelers SET passport_number = NULL, passport_expires_on = NULL WHERE id = ${travelerId}`;
-    const entries = async () => (await one<{ total: number }>(sql`SELECT count(*)::int AS total FROM audit_entries WHERE action = 'Delete travel documents'`)).total;
+      UPDATE travelers SET birthdate = NULL, needs = NULL, emergency_contact = NULL, passport_number = NULL, passport_expires_on = NULL WHERE id = ${travelerId}`;
+    const entries = async () => (await one<{ total: number }>(sql`SELECT count(*)::int AS total FROM audit_entries WHERE action = 'Delete traveler details'`)).total;
     const before = await entries();
-    await daysLater(500, () => whileChanging(faster, forgetOldPassports));
+    await daysLater(500, () => whileChanging(faster, forgetOldDetails));
     expect(await entries()).toBe(before);
   });
 
@@ -421,10 +436,10 @@ describe('the passports of a trip that is over', () => {
     await rm(place);
     await mkdir(place);
     await daysLater(500, async () => {
-      await expect(forgetOldPassports()).rejects.toThrow('The documents of 1 trip could not be deleted.');
+      await expect(forgetOldDetails()).rejects.toThrow('The details of 1 trip could not be deleted.');
       expect([await documentsOf(stuck.bookingId), await documentsOf(other.bookingId)]).toEqual([1, 0]);
       await rm(place, { recursive: true });
-      expect(await forgetOldPassports()).toBe(1);
+      expect(await forgetOldDetails()).toBe(1);
       expect(await documentsOf(stuck.bookingId)).toBe(0);
     });
   });

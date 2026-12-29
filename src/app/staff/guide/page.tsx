@@ -59,7 +59,7 @@ async function GroupPanel({ actor, departureId }: { actor: Actor; departureId: n
               <p className="font-semibold">{name}</p>
               {needs && <p className="whitespace-pre-line">{needs}</p>}
               <p className="text-[0.9375rem] text-soft">
-                Booked by {customer}. In an emergency: {emergencyContact}
+                Booked by {customer}.{emergencyContact && ` In an emergency: ${emergencyContact}`}
               </p>
             </li>
           ))}

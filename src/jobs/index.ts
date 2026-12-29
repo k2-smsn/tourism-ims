@@ -1,8 +1,9 @@
-import { releaseUnpaidBookings } from '@/modules/bookings';
+import { forgetOldNotes, releaseUnpaidBookings } from '@/modules/bookings';
 import { forgetOldVisits } from '@/modules/identity';
 import { remindCustomers, sendWaitingMails } from '@/modules/notifications';
+import { forgetOldWishes } from '@/modules/quotations';
 import { renewShowcase } from '@/modules/showcase';
-import { forgetOldPassports } from '@/modules/travelers';
+import { forgetOldDetails } from '@/modules/travelers';
 import { removeForgottenFiles } from './forgotten-files';
 
 // WHAT RUNS BY THE CLOCK
@@ -14,7 +15,9 @@ const jobs = {
   'renew the public pages': renewShowcase,
   'send waiting mails': sendWaitingMails,
   'forget old visits': forgetOldVisits,
-  'forget old passports': forgetOldPassports,
+  'forget old travelers': forgetOldDetails,
+  'forget old notes': forgetOldNotes,
+  'forget old wishes': forgetOldWishes,
   'remove forgotten files': removeForgottenFiles,
 };
 

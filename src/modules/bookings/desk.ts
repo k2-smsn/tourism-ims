@@ -106,6 +106,7 @@ export async function answerRequest(
       return;
     }
     await requireNothingWaiting(tx, booking);
-    await cancel(tx, actor, booking, { refundPercent: refundShare(booking.startsOn), reason: request.reason });
+    // The words of the customer stay in the request, because they can be private and the audit trail is kept for ever.
+    await cancel(tx, actor, booking, { refundPercent: refundShare(booking.startsOn), reason: 'The customer asked for it' });
   });
 }

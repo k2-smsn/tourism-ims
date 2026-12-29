@@ -5,7 +5,7 @@ import { balanceOf } from '@/modules/billing';
 import * as bookings from '@/modules/bookings';
 import {
   answerRequest, bookForCustomer, bookingsByIds, bookingsOfDepartures, bookTrip, cancelBooking, cancelOwnTrip, confirmBooking,
-  findBooking, findOwnTrip, listBookings, listOwnTrips, moveBooking, releaseUnpaidBookings, requestChange,
+  DAYS_KEPT, findBooking, findOwnTrip, forgetOldNotes, listBookings, listOwnTrips, moveBooking, releaseUnpaidBookings, requestChange,
   waitingRequests,
 } from '@/modules/bookings';
 import { editService, publishService } from '@/modules/catalog';
@@ -129,7 +129,8 @@ attackActions(
     },
   },
   [
-    'bookingOfInvoice', 'bookingsByIds', 'bookingsMadeBetween', 'bookingsOfDepartures', 'comingBookings', 'createBooking', 'lockBooking',
+    'bookingOfInvoice', 'bookingsByIds', 'bookingsMadeBetween', 'bookingsOfDepartures', 'comingBookings', 'createBooking', 'forgetOldNotes', 'lastDayToForget',
+    'lockBooking', 'ofTripOverBy',
     'onDepartureCancelled', 'onInvoiceChanged', 'isActive', 'onOrderCompleted', 'releaseUnpaidBookings', 'requireActive', 'waitingRequests',
   ],
 );
@@ -481,5 +482,52 @@ describe('two changes at the same moment', () => {
       checkProof(accounting, { proofId, decision: 'verified', reason: '' }),
     );
     expect(await statusOf(paying.bookingId)).toBe('cancelled');
+  });
+});
+
+describe('what people wrote about a trip', () => {
+  // The trips of the other tests are over as well by then, so they are cleared first.
+  const clear = () => daysLater(5000, forgetOldNotes);
+  const noteOf = async (bookingId: number) => (await one<{ note: string | null }>(sql`SELECT note FROM bookings WHERE id = ${bookingId}`)).note;
+  const PRIVATE = 'My mother is in hospital';
+
+  it('is deleted some time after the trip, and nothing else is', async () => {
+    await clear();
+    const customer = await addPerson('customer');
+    const bookingId = await bookTrip(customer, await wishes());
+    const early = await daysLater(43 + DAYS_KEPT - 1, () => outcomeOf(forgetOldNotes));
+    expect(early).toMatchObject({ result: 0, changed: [] });
+    expect(await noteOf(bookingId)).toBe('A window seat');
+    expect(await daysLater(43 + DAYS_KEPT, () => outcomeOf(forgetOldNotes))).toMatchObject({ result: 1, changed: [...AUDIT, 'bookings'] });
+    expect((await findOwnTrip(customer, bookingId))?.booking).toMatchObject({ note: null, people: 2, startsOn: comingDay(40) });
+    expect(await daysLater(43 + DAYS_KEPT, () => outcomeOf(forgetOldNotes))).toMatchObject({ result: 0, changed: [] });
+  });
+
+  it('counts from the day a trip was cancelled, and together with the reason for it', async () => {
+    await clear();
+    const trip = await paidTrip();
+    await requestChange(trip.customer, { bookingId: trip.bookingId, kind: 'cancel', departureId: '', startsOn: '', reason: PRIVATE });
+    const requestId = await requestOf(trip.bookingId);
+    expect(await daysLater(DAYS_KEPT, forgetOldNotes)).toBe(0);
+    await answerRequest(await staff(), { requestId, decision: 'approved', answer: 'Get well soon', fee: '' });
+    expect(await daysLater(DAYS_KEPT - 1, forgetOldNotes)).toBe(0);
+    expect(await daysLater(DAYS_KEPT, forgetOldNotes)).toBe(1);
+    const found = await findOwnTrip(trip.customer, trip.bookingId);
+    expect(found?.requests).toMatchObject([{ kind: 'cancel', status: 'approved', reason: null, answer: 'Get well soon' }]);
+  });
+
+  it('is written down in one place only, because the audit trail and the messages stay', async () => {
+    for (const kind of ['move', 'cancel'] as const) {
+      const trip = await paidTrip();
+      const departureId = kind === 'move' ? await otherDay(trip.departureId) : '';
+      await requestChange(trip.customer, { bookingId: trip.bookingId, kind, departureId, startsOn: '', reason: PRIVATE });
+      await answerRequest(await staff(), { requestId: await requestOf(trip.bookingId), decision: 'approved', answer: '', fee: '' });
+      const places = await rows<{ place: string }>(sql`
+        SELECT 'audit' AS place FROM audit_entries e WHERE e::text LIKE ${`%${PRIVATE}%`}
+        UNION ALL SELECT 'message' FROM notifications n WHERE n::text LIKE ${`%${PRIVATE}%`}
+        UNION ALL SELECT 'booking' FROM bookings b WHERE b::text LIKE ${`%${PRIVATE}%`}
+        UNION ALL SELECT 'request' FROM change_requests r WHERE r.booking_id = ${trip.bookingId} AND r::text LIKE ${`%${PRIVATE}%`}`);
+      expect(places, kind).toEqual([{ place: 'request' }]);
+    }
   });
 });

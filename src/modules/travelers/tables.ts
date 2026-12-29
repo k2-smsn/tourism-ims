@@ -8,11 +8,12 @@ export const travelers = pgTable('travelers', {
   id: number('id').primaryKey().generatedAlwaysAsIdentity(),
   bookingId: number('booking_id').notNull(),
   name: text().notNull(),
-  birthdate: date().notNull(),
+  // This and everything below it is deleted some time after the trip.
+  birthdate: date(),
   passportNumber: text('passport_number'),
   passportExpiresOn: date('passport_expires_on'),
   needs: text(),
-  emergencyContact: text('emergency_contact').notNull(),
+  emergencyContact: text('emergency_contact'),
   createdAt: time('created_at'),
 });
 

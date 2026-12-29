@@ -34,7 +34,8 @@ export const requests = pgTable('change_requests', {
   kind: pgEnum('request_kind', ['move', 'cancel'])().notNull(),
   startsOn: date('starts_on'),
   departureId: number('departure_id'),
-  reason: text().notNull(),
+  // Empty some time after the trip, like the note of a booking.
+  reason: text(),
   status: pgEnum('request_status', ['pending', 'approved', 'rejected'])().notNull().default('pending'),
   answer: text(),
   createdAt: time('created_at').defaultNow(),

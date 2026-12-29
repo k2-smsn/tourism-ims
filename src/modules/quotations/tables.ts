@@ -9,13 +9,15 @@ export const quotations = pgTable('quotations', {
   startsOn: date('starts_on').notNull(),
   endsOn: date('ends_on').notNull(),
   people: integer().notNull(),
-  wishes: text().notNull(),
+  // Empty some time after the trip, or after the quotation was declined.
+  wishes: text(),
   status: pgEnum('quotation_status', ['requested', 'sent', 'accepted', 'declined'])().notNull().default('requested'),
   plan: text(),
   amount: number('amount'),
   validUntil: timestamp('valid_until', { withTimezone: true }),
   bookingId: number('booking_id'),
   declineReason: text('decline_reason'),
+  declinedAt: timestamp('declined_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

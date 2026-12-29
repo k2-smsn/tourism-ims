@@ -1,12 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { listOwnTrips } from '@/modules/bookings';
+import { cancelBooking, DAYS_KEPT, listOwnTrips, moveBooking } from '@/modules/bookings';
 import { publishService } from '@/modules/catalog';
 import { addCustomer } from '@/modules/customers';
 import * as quotations from '@/modules/quotations';
 import {
-  acceptQuotation, askForCustomer, askForQuotation, declineQuotation, findOwnQuotation, findQuotation, listOwnQuotations, listQuotations,
-  sendQuotation,
+  acceptQuotation, askForCustomer, askForQuotation, declineQuotation, findOwnQuotation, findQuotation, forgetOldWishes, listOwnQuotations,
+  listQuotations, sendQuotation,
 } from '@/modules/quotations';
 import { attackActions, fitsText, madeUpId } from '../support/attacks';
 import { addTrip, comingDay, manager } from '../support/shop';
@@ -92,7 +92,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['quotationsAskedBetween', 'waitingQuotations'],
+  ['forgetOldWishes', 'quotationsAskedBetween', 'waitingQuotations'],
 );
 
 describe('asking for a price', () => {
@@ -233,8 +233,66 @@ describe('a price', () => {
   it('is decided with what is true after a change that is going on', async () => {
     const customer = await addPerson('customer');
     const quotationId = await sent(customer);
-    const refusal = await whileChanging(sql`UPDATE quotations SET status = 'declined' WHERE id = ${quotationId}`, async () => acceptQuotation(customer, await onPage(quotationId)));
+    const refusal = await whileChanging(sql`UPDATE quotations SET status = 'declined', declined_at = now() WHERE id = ${quotationId}`, async () => acceptQuotation(customer, await onPage(quotationId)));
     expect(refusal).toMatch(/already declined/);
     expect(await one(sql`SELECT count(*)::int AS total FROM bookings WHERE customer_id = ${customer.customerId}`)).toEqual({ total: 0 });
+  });
+});
+
+describe('what people wrote', () => {
+  // The trips of the other tests are over as well by then, so they are cleared first.
+  const clear = () => daysLater(5000, forgetOldWishes);
+  const words = async (id: number) => one(sql`SELECT wishes, decline_reason AS reason, plan FROM quotations WHERE id = ${id}`);
+  const all = { wishes: 'A quiet beach\nand a cook', reason: null, plan: offer.plan };
+  const LAST = 43 + DAYS_KEPT;
+
+  it('is deleted some time after the last day, and nothing else is', async () => {
+    await clear();
+    const customer = await addPerson('customer');
+    const waiting = await asked(customer);
+    const accepted = await sent(customer);
+    await acceptQuotation(customer, await onPage(accepted));
+    expect(await daysLater(LAST - 1, () => outcomeOf(forgetOldWishes))).toMatchObject({ result: 0, changed: [] });
+    expect(await words(accepted)).toEqual(all);
+    expect(await daysLater(LAST, () => outcomeOf(forgetOldWishes))).toMatchObject({ result: 2, changed: ['audit_entries', 'audit_tip', 'quotations'] });
+    expect([await words(accepted), await words(waiting)]).toEqual([{ ...all, wishes: null }, { wishes: null, reason: null, plan: null }]);
+    expect(await daysLater(LAST, () => outcomeOf(forgetOldWishes))).toMatchObject({ result: 0, changed: [] });
+    expect((await findOwnQuotation(customer, accepted))?.amount).toBe(9_600_000);
+  });
+
+  it('is deleted earlier when the price was declined', async () => {
+    await clear();
+    const customer = await addPerson('customer');
+    const [declined, open] = [await sent(customer, 300), await sent(customer, 300)];
+    await declineQuotation(customer, { quotationId: declined, reason: 'My knee has to be operated' });
+    expect(await daysLater(DAYS_KEPT - 1, forgetOldWishes)).toBe(0);
+    expect(await daysLater(DAYS_KEPT, forgetOldWishes)).toBe(1);
+    expect([await words(declined), await words(open)]).toEqual([{ ...all, wishes: null }, all]);
+  });
+
+  it('follows a trip that was moved or cancelled', async () => {
+    await clear();
+    const customer = await addPerson('customer');
+    const accept = async () => {
+      const quotationId = await sent(customer);
+      return { quotationId, bookingId: await acceptQuotation(customer, await onPage(quotationId)) };
+    };
+    const [moved, cancelled] = [await accept(), await accept()];
+    await moveBooking(await staff(), { bookingId: moved.bookingId, departureId: '', startsOn: comingDay(100), fee: '' });
+    await cancelBooking(await staff(), { bookingId: cancelled.bookingId, by: 'customer', reason: 'Changed plans' });
+    expect(await daysLater(DAYS_KEPT, forgetOldWishes)).toBe(1);
+    expect((await words(cancelled.quotationId)).wishes).toBeNull();
+    expect(await daysLater(LAST, forgetOldWishes)).toBe(0);
+    expect(await daysLater(103 + DAYS_KEPT, forgetOldWishes)).toBe(1);
+    expect((await words(moved.quotationId)).wishes).toBeNull();
+  });
+
+  it('can be missing when an old request gets a price after all', async () => {
+    await clear();
+    const customer = await addPerson('customer');
+    const quotationId = await sent(customer, 300);
+    await rows(sql`UPDATE quotations SET wishes = NULL WHERE id = ${quotationId}`);
+    const bookingId = await acceptQuotation(customer, await onPage(quotationId));
+    expect(await one(sql`SELECT note FROM bookings WHERE id = ${bookingId}`)).toEqual({ note: null });
   });
 });

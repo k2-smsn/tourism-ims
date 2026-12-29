@@ -64,7 +64,8 @@ export interface GroupMember {
   id: number;
   name: string;
   needs: string | null;
-  emergencyContact: string;
+  // Null when the trip was over long ago.
+  emergencyContact: string | null;
   customer: string;
 }
 

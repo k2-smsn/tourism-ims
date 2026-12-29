@@ -1,7 +1,7 @@
 import type { Actor } from '@/modules/access';
-import { isActive, type BookingView } from '@/modules/bookings';
+import { DAYS_KEPT, isActive, type BookingView } from '@/modules/bookings';
 import type { DocumentKind } from '@/modules/catalog';
-import { DAYS_KEPT, listTravelers, type TravelDocument, type TravelerView } from '@/modules/travelers';
+import { listTravelers, type TravelDocument, type TravelerView } from '@/modules/travelers';
 import { today } from '@/platform/clock';
 import { Refusal } from '@/platform/refusal';
 import { plural, showDate } from '@/platform/words';
@@ -72,15 +72,15 @@ function TravelerFields({ traveler, needed }: { traveler?: TravelerView; needed:
   return (
     <>
       <Field name="name" label="Full name" autoComplete="off" defaultValue={traveler?.name} required maxLength={80} />
-      <Field name="birthdate" label="Birthdate" type="date" max={today()} defaultValue={traveler?.birthdate} required />
+      <Field name="birthdate" label="Birthdate" type="date" max={today()} defaultValue={traveler?.birthdate ?? ''} required />
       {needed.includes('passport') && (
         <>
           <Field name="passportNumber" label="Passport number" autoComplete="off" defaultValue={traveler?.passportNumber ?? ''} required maxLength={12} />
           <Field name="passportExpiresOn" label="Last day of the passport" type="date" min={today()} hint="It has to last six months after the trip." defaultValue={traveler?.passportExpiresOn ?? ''} required />
         </>
       )}
-      <Field name="emergencyContact" label="Who do we call in an emergency?" hint="A name and a phone number." autoComplete="off" defaultValue={traveler?.emergencyContact} required maxLength={150} />
-      <TextArea name="needs" label="Food, health, help" hint="Only if the guide should know." defaultValue={traveler?.needs ?? ''} maxLength={500} rows={2} />
+      <Field name="emergencyContact" label="Who do we call in an emergency?" hint="A name and a phone number." autoComplete="off" defaultValue={traveler?.emergencyContact ?? ''} required maxLength={150} />
+      <TextArea name="needs" label="Food, health, help" hint={`Only if the guide should know. It is deleted ${DAYS_KEPT} days after the trip.`} defaultValue={traveler?.needs ?? ''} maxLength={500} rows={2} />
     </>
   );
 }
@@ -89,7 +89,7 @@ function TravelerItem({ traveler, needed, asks, rights }: { traveler: TravelerVi
   const documentOf = (kind: DocumentKind) => traveler.documents.find((one) => one.kind === kind);
   const hidden = <input type="hidden" name="travelerId" value={traveler.id} />;
   const facts = [
-    `Born ${showDate(traveler.birthdate)}`,
+    traveler.birthdate && `Born ${showDate(traveler.birthdate)}`,
     traveler.passportNumber && `passport ${traveler.passportNumber} until ${showDate(traveler.passportExpiresOn ?? '')}`,
   ];
   return (
@@ -97,8 +97,8 @@ function TravelerItem({ traveler, needed, asks, rights }: { traveler: TravelerVi
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-52">
           <p className="font-semibold">{traveler.name}</p>
-          <p className="text-[0.9375rem] text-soft">{facts.filter(Boolean).join(', ')}</p>
-          <p className="text-[0.9375rem] text-soft">In an emergency: {traveler.emergencyContact}</p>
+          <p className="text-[0.9375rem] text-soft">{facts.filter(Boolean).join(', ') || 'The details were deleted after the trip.'}</p>
+          {traveler.emergencyContact && <p className="text-[0.9375rem] text-soft">In an emergency: {traveler.emergencyContact}</p>}
           {traveler.needs && <p className="whitespace-pre-line text-[0.9375rem]">{traveler.needs}</p>}
         </div>
         {rights.enters && (

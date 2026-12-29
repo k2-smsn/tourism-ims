@@ -78,7 +78,8 @@ Emails are not sent on a local machine. They are written to `.local/mail`.
 | `npm run test:checks -- <module>` | Takes each check of a module out, one at a time, and proves that a test notices. It needs `npm run test:server` in another window |
 
 GitHub runs the types, the lint, the tests of the rules and the browser tests for every push to `main` and every pull
-request. See `.github/workflows/checks.yml`.
+request. See `.github/workflows/checks.yml`. Every week, and after every change to the packages, it also looks for known security
+problems in them.
 
 ## Put it on AWS
 

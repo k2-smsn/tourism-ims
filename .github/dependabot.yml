@@ -1,0 +1,19 @@
+# Every week GitHub proposes newer packages and actions. The checks run on each proposal, and a person decides.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(packages)
+    # One proposal for everything small. A new main version comes alone, because it can change how something works.
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(actions)

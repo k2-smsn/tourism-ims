@@ -94,8 +94,8 @@ else is **Needs work**.
 - Passport numbers and the files of IDs, passports and visas are deleted 30 days after the last day of the trip, or 30
   days after it was cancelled. Names, birthdates, contacts and payment proofs stay.
 - An ID or passport opens only for the customer and the travel staff who work on the trip. A guide sees the names, special
-  needs and emergency contacts of the own group. A payment proof opens only for the customer,
-  accounting and the manager.
+  needs and emergency contacts of the own group. A payment proof opens for the customer, accounting and the manager. Travel
+  staff open it only for a customer who cannot send it online.
 - A guide cannot have two departures on the same dates. Only the guide informs the group and finishes the departure. The
   manager does it for a departure without a guide.
 - An employee with open work cannot be made inactive or lose the role that the work needs.

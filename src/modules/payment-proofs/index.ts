@@ -77,9 +77,10 @@ export async function proofsOfInvoice(actor: Actor, invoiceId: unknown): Promise
   return rows.map(shown);
 }
 
-// Opens the photo. It is recorded, because it can show a bank account.
+// Opens the photo, for the same people who see the payment in the list above. It is recorded, because it can show a bank
+// account.
 export async function openProof(actor: Actor, proofId: unknown): Promise<StoredFile> {
-  requireOneOf(actor, 'payments.view', 'trips.own');
+  requireOneOf(actor, 'payments.view', 'payments.send', 'trips.own');
   const id = readId(proofId, 'a payment');
   const [proof] = await database().select().from(proofs).where(eq(proofs.id, id));
   if (!proof || (!actor.permissions.has('payments.view') && !(await belongsTo(database(), actor, proof.customerId)))) {

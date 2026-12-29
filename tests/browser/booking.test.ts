@@ -78,7 +78,7 @@ test('a visitor picks a trip, signs in, books, pays and travels @phone', async (
 
 test('a receipt opens only for its customer and the people who check it', async ({ page, context, browser }) => {
   const trip = await addTrip();
-  await signInAs(context, 'customer');
+  const customer = await signInAs(context, 'customer');
   const bookingId = await book(page, trip.id);
   await sendReceipt(page, 'GC 2002');
   const link = page.getByRole('link', { name: 'Receipt' });
@@ -106,6 +106,17 @@ test('a receipt opens only for its customer and the people who check it', async 
     customer: 404, trip: 404, travel_staff: 404, tour_guide: 404, administrator: 404, accounting: 200, manager: 200, nobody: 404,
     '0': 404, abc: 404, '999999': 404, '..%2f..%2f.env': 404,
   });
+
+  // Travel staff act for somebody whose account is closed, so they see the receipt and what the link leads to.
+  await signInAs(context, 'travel_staff');
+  const shown = page.getByRole('link', { name: 'Receipt' });
+  await page.goto(`/staff/bookings?id=${bookingId}`);
+  await expect(page.getByRole('heading', { name: 'Money' })).toBeVisible();
+  await expect(shown).toBeHidden();
+  await query("UPDATE accounts SET status = 'inactive' WHERE id = $1", [customer.id]);
+  await page.reload();
+  await expect(shown).toHaveAttribute('href', path);
+  expect((await page.request.get(path)).status()).toBe(200);
 });
 
 test('a request to cancel is answered, and the refund is sent', async ({ page, context }) => {

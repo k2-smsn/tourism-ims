@@ -180,6 +180,29 @@ describe('the photo of a payment', () => {
     }
   });
 
+  it('opens for travel staff while the customer cannot send it online', async () => {
+    const [sender, colleague] = [await addPerson('travel_staff'), await addPerson('travel_staff')];
+    const { invoiceId } = await addWalkIn(sender);
+    await sendProof(sender, { ...details(), invoiceId });
+    const [proof] = await proofsOfInvoice(colleague, invoiceId);
+    for (const person of [sender, colleague]) {
+      const { result, changed } = await outcomeOf(() => openProof(person, proof?.id));
+      expect(result).toEqual({ type: 'image/png', bytes: PHOTO });
+      expect(changed).toEqual(['audit_entries', 'audit_tip']);
+    }
+    for (const person of [await addPerson('customer'), await addPerson('tour_guide'), await addPerson('administrator')]) {
+      expect((await outcomeOf(() => openProof(person, proof?.id))).refusal, person.role).not.toBeNull();
+    }
+    // The same rule as for sending one: an account that is open again closes it.
+    const online = await sent();
+    const set = (status: string) => rows(sql`UPDATE accounts SET status = ${status} WHERE id = ${online.customer.accountId}`);
+    await set('inactive');
+    expect((await openProof(sender, online.proofId)).type).toBe('image/png');
+    await set('active');
+    expect(await refusalOf(() => openProof(sender, online.proofId))).toMatch(/does not exist/);
+    expect(await refusalOf(() => checkProof(sender, { proofId: proof?.id, decision: 'verified', reason: '' }))).toMatch(/does not include/);
+  });
+
   it('never tells where the file is', async () => {
     const trip = await sent();
     const lists = [await proofsOfInvoice(trip.customer, trip.invoiceId), (await listProofs(await accountant(), {})).proofs];

@@ -71,7 +71,7 @@ const services: { key: string; service: NewService; tasks: Tasks }[] = [
   {
     key: 'private',
     service: {
-      kind: 'on_request', name: 'A trip made for you', place: 'Anywhere in Asia', scene: 'sea', days: 5, price: '',
+      kind: 'on_request', name: 'A trip made for you', place: 'Anywhere in Asia', scene: 'temples', days: 5, price: '',
       downPaymentPercent: 30, documents: ['passport'],
       summary: 'Tell us the days, the people and the mood.',
       description: 'For families, schools and offices. Say what you have in mind, and travel staff answer with a plan and a price that stays good for seven days.',

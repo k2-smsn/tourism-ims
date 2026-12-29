@@ -76,7 +76,7 @@ function TripCards({ trips }: { trips: BookingView[] }) {
       {trips.map((trip) => (
         <li key={trip.id}>
           <Link href={`/my-trips/${trip.id}`} className="block rounded-panel">
-            <Scene name={trip.service.scene} className={`h-44 w-full rounded-panel ${trip.status === 'cancelled' ? 'grayscale' : ''}`} />
+            <Scene name={trip.service.scene} sizes="(min-width: 640px) 46vw, 92vw" className={`h-44 w-full rounded-panel ${trip.status === 'cancelled' ? 'grayscale' : ''}`} />
             <span className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xl font-semibold tracking-tight">{trip.service.name}</span>
               <Status tone={bookingStates[trip.status].tone}>{bookingStates[trip.status].label}</Status>

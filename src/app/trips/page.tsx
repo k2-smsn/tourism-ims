@@ -22,10 +22,10 @@ export default async function TripsPage() {
           <Empty title="No trips yet">New ones are being prepared. Come back soon.</Empty>
         ) : (
           <ul className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {trips.map((trip) => (
+            {trips.map((trip, index) => (
               <li key={trip.id}>
                 <Link href={`/trips/${trip.id}`} className="group block rounded-panel">
-                  <Scene name={trip.scene} className="aspect-[8/5] w-full rounded-panel transition-transform duration-300 group-hover:scale-[1.015]" />
+                  <Scene name={trip.scene} sizes="(min-width: 1024px) 352px, (min-width: 640px) 46vw, 92vw" first={index < 3} className="aspect-[8/5] w-full rounded-panel transition-transform duration-300 group-hover:scale-[1.015]" />
                   <h2 className="mt-4 text-xl">{trip.name}</h2>
                   <p className="mt-1 text-soft">{trip.summary}</p>
                   <p className="mt-2 text-[0.9375rem] font-semibold">

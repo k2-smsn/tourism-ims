@@ -149,7 +149,9 @@ it('static files are uploaded with their types under their addresses', async () 
   const folder = await mkdtemp(join(tmpdir(), 'islaya-static-'));
   await mkdir(join(folder, '_next', 'static', 'chunks'), { recursive: true });
   await writeFile(join(folder, '_next', 'static', 'chunks', 'page.js'), 'let a;');
-  expect(await uploadStatic(folder, 'static-files')).toBe(1);
+  await writeFile(join(folder, '_next', 'static', 'chunks', 'island.webp'), 'a photo');
+  expect(await uploadStatic(folder, 'static-files')).toBe(2);
+  expect(aws.types.get('/static-files/_next/static/chunks/island.webp')).toBe('image/webp');
   expect(aws.files.get('/static-files/_next/static/chunks/page.js')?.toString()).toBe('let a;');
   await writeFile(join(folder, 'notes.md'), 'private');
   await expect(uploadStatic(folder, 'static-files')).rejects.toThrow(/Which type is notes.md/);

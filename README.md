@@ -88,7 +88,7 @@ example next to it. What it is made of, and why, is in [docs/architecture.md](do
 1. `npm run build`, then `npm run pack` puts together what AWS runs.
 2. `terraform apply` in `infra/terraform`. The first run shows the address of the website, which goes into
    `terraform.tfvars` for a second run.
-3. `npm run upload:static -- <bucket>` uploads scripts, styles and fonts.
+3. `npm run upload:static -- <bucket>` uploads scripts, styles, fonts and pictures.
 4. `npm run db:prepare` makes the database and applies new changes. It needs the settings for AWS in `.env.example`.
 
 For a new version, repeat steps 1 and 4, then 3, and then 2, so nothing new is asked for before it is there.
@@ -101,3 +101,9 @@ between two full hours, because on the hour the old version would make its own t
 
 - [Architecture](docs/architecture.md): how the parts stay apart
 - [Business rules](docs/business-rules.md): what the agency does, and the limits that every module keeps
+
+## Photos
+
+The photos in `src/ui/pictures` are by Michael Angelo Luna, Lyndon Aguila, CEphoto (Uwe Aranas), Arne Müseler and Anne Dirkse, from
+Wikimedia Commons. They are cropped and keep their own licences, CC BY-SA 4.0, 3.0 and 3.0 DE. The footer of the website and
+`src/ui/scene.tsx` link to each source.

@@ -17,7 +17,7 @@ export const kindNames: Record<ServiceKind, string> = {
   any_date: 'Any day you like',
   on_request: 'Priced on request',
 };
-export const sceneNames: Record<Scene, string> = { beach: 'Beach', sea: 'Open sea', mountain: 'Mountains', city: 'City' };
+export const sceneNames: Record<Scene, string> = { beach: 'Beach', sea: 'Open sea', mountain: 'Mountains', city: 'City', temples: 'Temples' };
 export const documentNames: Record<DocumentKind, string> = { id: 'Valid ID', passport: 'Passport', visa: 'Visa' };
 export const taskNames: Record<TaskKind, string> = { reservation: 'Reservation', preparation: 'Preparation' };
 

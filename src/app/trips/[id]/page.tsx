@@ -20,7 +20,7 @@ export default async function TripPage({ params }: PageProps<'/trips/[id]'>) {
   return (
     <PublicFrame>
       <article className="mx-auto max-w-6xl px-5 py-8">
-        <Scene name={trip.scene} className="h-56 w-full rounded-panel sm:h-80" />
+        <Scene name={trip.scene} sizes="(min-width: 1152px) 1112px, 94vw" first className="h-56 w-full rounded-panel sm:h-80" />
         <div className="mt-10 grid items-start gap-12 lg:grid-cols-[1.3fr_1fr]">
           <div>
             <p className="text-lg text-soft">{trip.place}</p>

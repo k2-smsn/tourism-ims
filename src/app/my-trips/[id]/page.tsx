@@ -38,7 +38,7 @@ export default async function MyTripPage({ params }: PageProps<'/my-trips/[id]'>
   const active = isActive(booking);
   return (
     <SignedInFrame actor={actor}>
-      <Scene name={service.scene} className={`h-48 w-full rounded-panel sm:h-64 ${booking.status === 'cancelled' ? 'grayscale' : ''}`} />
+      <Scene name={service.scene} sizes="(min-width: 1024px) 70vw, 94vw" first className={`h-48 w-full rounded-panel sm:h-64 ${booking.status === 'cancelled' ? 'grayscale' : ''}`} />
       <div className="mb-10 mt-6 flex flex-wrap items-end justify-between gap-5">
         <div>
           <Status tone={bookingStates[booking.status].tone}>{bookingStates[booking.status].label}</Status>

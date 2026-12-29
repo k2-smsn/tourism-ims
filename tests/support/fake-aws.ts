@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 // Answers like the few services of AWS that the app uses, so the real libraries can be tested on this machine.
 export interface FakeAws {
   files: Map<string, Buffer>;
+  // The type that each file was sent with.
+  types: Map<string, string>;
   mails: Record<string, unknown>[];
   secrets: Map<string, string>;
   // The services that refuse everything at the moment.
@@ -20,7 +22,7 @@ async function bodyOf(request: IncomingMessage): Promise<Buffer> {
 }
 
 export async function startFakeAws(): Promise<FakeAws> {
-  const fake = { files: new Map(), mails: [], secrets: new Map(), down: new Set(), asked: [] } as unknown as Omit<FakeAws, 'stop' | 'settings'>;
+  const fake = { files: new Map(), types: new Map(), mails: [], secrets: new Map(), down: new Set(), asked: [] } as unknown as Omit<FakeAws, 'stop' | 'settings'>;
   const times = new Map<string, Date>();
   const server = createServer(async (request, response) => {
     const body = await bodyOf(request);
@@ -50,6 +52,7 @@ export async function startFakeAws(): Promise<FakeAws> {
     }
     if (request.method === 'PUT') {
       fake.files.set(path, body);
+      fake.types.set(path, request.headers['content-type'] ?? '');
       times.set(path, new Date());
     }
     if (request.method === 'DELETE') fake.files.delete(path);

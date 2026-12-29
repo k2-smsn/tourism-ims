@@ -1,7 +1,7 @@
 import { bigint, boolean, integer, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 export const SERVICE_KINDS = ['scheduled', 'any_date', 'on_request'] as const;
-export const SCENES = ['beach', 'sea', 'mountain', 'city'] as const;
+export const SCENES = ['beach', 'sea', 'mountain', 'city', 'temples'] as const;
 export const DOCUMENTS = ['id', 'passport', 'visa'] as const;
 export const TASK_KINDS = ['reservation', 'preparation'] as const;
 

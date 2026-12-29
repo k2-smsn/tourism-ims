@@ -21,6 +21,7 @@ export const environment = {
   MAIL_FOLDER: resolve('.local/browser-mail'),
   FILE_FOLDER: resolve('.local/browser-files'),
   VISITOR_ADDRESS_HEADER: 'x-forwarded-for',
+  SEAL_SECRET: 'a-seal-for-tests',
 };
 
 export const PASSWORD = 'Harbour2026';

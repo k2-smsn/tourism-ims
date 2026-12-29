@@ -4,6 +4,7 @@ import { record } from '@/modules/audit';
 import { change, database, type Change } from '@/platform/database';
 import { readEmail } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
+import { hasSeal } from '@/platform/seal';
 import { countAttempt, forgetPasswordAttempts } from './attempts';
 import { hashOf, newCode } from './codes';
 import { passwordFits, readPassword } from './passwords';
@@ -29,7 +30,7 @@ export const visitorPerson = (visitor: Visitor) => ({
 });
 
 export async function openSession(tx: Change, account: typeof accounts.$inferSelect, address: string): Promise<string> {
-  const code = newCode();
+  const code = await newCode();
   await tx.delete(sessions).where(and(eq(sessions.accountId, account.id), isOver));
   await tx.insert(sessions).values({ codeHash: hashOf(code), accountId: account.id });
   await tx.update(accounts).set({ lastSignInAt: sql`now()` }).where(eq(accounts.id, account.id));
@@ -71,6 +72,7 @@ export async function signIn(visitor: Visitor, input: { email: unknown; password
 
 // The account is read again for every request, so a closed account or a new role counts at once.
 export async function findActor(code: string, address: string): Promise<Actor | null> {
+  if (!(await hasSeal(code))) return null;
   const [row] = await database()
     .select({
       account: accounts,

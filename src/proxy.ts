@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { answersWithin } from '@/platform/database';
 import { cameThroughFrontDoor, SECRET_HEADER } from '@/platform/front-door';
+import { hasSeal } from '@/platform/seal';
 import { SESSION_NAMES } from './app/_lib/session-name';
 
 // The front page is static and has its own policy in `next.config.ts`. Private files bring a stricter one.
@@ -10,10 +11,11 @@ const isPublic = (path: string) => /^\/(trips(\/[^/]+)?|contact|robots\.txt|icon
 const PATIENCE = 2_500;
 const LONGEST_WAKE = 50_000;
 
-// Without a session or a link from an email, no page asks the database. This keeps robots from waking it.
-function asksDatabase({ method, cookies, nextUrl }: NextRequest): boolean {
+// Only a session or a link that this app gave out leads to the database. This keeps strangers from waking it.
+async function asksDatabase({ method, cookies, nextUrl }: NextRequest): Promise<boolean> {
   if (method !== 'GET' || isPublic(nextUrl.pathname)) return false;
-  return Object.values(SESSION_NAMES).some((name) => cookies.has(name)) || nextUrl.searchParams.has('link');
+  const codes = [...Object.values(SESSION_NAMES).map((name) => cookies.get(name)?.value), nextUrl.searchParams.get('link')];
+  return (await Promise.all(codes.map(hasSeal))).includes(true);
 }
 
 // Only scripts that carry the one-time code of this response may run.
@@ -39,10 +41,10 @@ export async function proxy(request: NextRequest) {
   // The waiting page asks here, and gets the answer when the database is awake. Nobody else needs it, and a request that
   // waits would take the place of a visitor.
   if (path === '/ready') {
-    const status = !asksDatabase(request) ? 404 : (await answersWithin(LONGEST_WAKE)) ? 204 : 503;
+    const status = !(await asksDatabase(request)) ? 404 : (await answersWithin(LONGEST_WAKE)) ? 204 : 503;
     return new NextResponse(null, { status, headers: { 'Cache-Control': 'no-store' } });
   }
-  const asleep = asksDatabase(request) && !(await answersWithin(PATIENCE));
+  const asleep = (await asksDatabase(request)) && !(await answersWithin(PATIENCE));
   if (ownPolicy(path) && !asleep) return NextResponse.next();
 
   const policy = policyWith(Buffer.from(crypto.randomUUID()).toString('base64'));

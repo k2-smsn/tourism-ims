@@ -36,7 +36,8 @@ src/ui         design system. Knows no business rules.
    same database transaction, so everything is saved or nothing is.
 7. **Outside services sit behind `src/platform`.** Changing the mail service changes one file.
 8. **Visitors do not need the database.** `showcase` keeps a saved copy of the published trips, the free seats and the contacts,
-   and makes a new one after every change to them. Without a session, no page asks the database.
+   and makes a new one after every change to them. Without a session that the app gave out, no page asks
+   the database.
 9. **Work of the clock has one entry.** `src/jobs` releases unpaid trips, reminds customers, renews the public pages, sends
    waiting emails, forgets old visits, deletes old passport numbers and documents, and removes files that no record points
    to. Each job can run at any time and as often as wanted, and one failing trip or file does not hold up the others.
@@ -45,6 +46,8 @@ src/ui         design system. Knows no business rules.
 
 The database sleeps when nobody works, and needs about 22 seconds to wake.
 
+- Every session and every link from an email carries a seal. The app checks it without the database, so a stranger cannot wake
+  the database with one that is made up. Only the forms for signing in, for a new account and for a new password can.
 - A person with a session, or with a link from an email, sees a page that says so. It opens the wanted page by itself.
 - Forms wait for the database, and say why after three seconds. Nothing has to be typed twice.
 - After 45 quiet seconds the app starts with new connections, because the old ones may be closed without a notice.

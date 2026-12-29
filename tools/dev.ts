@@ -1,11 +1,16 @@
 import { spawn } from 'node:child_process';
-import { copyFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { appendFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { applyChanges, startPostgres, withClient } from './postgres';
 
 // Starts the local database, brings it up to date, and starts the app.
 if (!existsSync('.env')) await copyFile('.env.example', '.env');
 process.loadEnvFile('.env');
+if (!process.env.SEAL_SECRET) {
+  await appendFile('.env', `\n# Marks the sessions and links that this app gave out.\nSEAL_SECRET=${randomBytes(32).toString('base64url')}\n`);
+  process.loadEnvFile('.env');
+}
 const address = new URL(process.env.DATABASE_URL ?? '');
 const name = address.pathname.slice(1);
 const home = new URL(address);

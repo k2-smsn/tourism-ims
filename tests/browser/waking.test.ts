@@ -1,4 +1,5 @@
 import { readdir } from 'node:fs/promises';
+import { newCode } from '../../src/modules/identity/codes';
 import type { Page } from '@playwright/test';
 import { sleeperControl, sleepySite, WAKE_TAKES } from './settings';
 import { addPerson, expect, PASSWORD, query, signIn, test } from './world';
@@ -31,6 +32,16 @@ test('visitors never wake the database, whatever address they open', async ({ pa
     expect((await page.request.get(address, { maxRedirects: 0 })).status(), address).toBeLessThan(500);
     expect(await askedTheDatabase(), address).toBe(0);
   }
+  // A cookie or a link that somebody made up changes nothing.
+  const Cookie = `islaya=${'x'.repeat(43)}.${'y'.repeat(43)}`;
+  await fallAsleep();
+  for (const address of addresses) {
+    expect((await page.request.get(address, { maxRedirects: 0, headers: { Cookie } })).status(), address).toBeLessThan(500);
+    await page.request.head(address, { maxRedirects: 0, headers: { Cookie } });
+    await page.request.post(address, { maxRedirects: 0, headers: { Cookie }, form: { link: 'x.y' } });
+    await page.request.get(`${address}${address.includes('?') ? '&' : '?'}link=x.y`, { maxRedirects: 0 });
+  }
+  expect(await askedTheDatabase()).toBe(0);
   // The counter does count: a person who is signed in asks the database.
   await signIn(page.context(), await addPerson('customer'));
   await page.request.get('/my-trips');
@@ -92,9 +103,11 @@ test('signing in after a quiet time takes longer, says so, and works at the firs
 
 test('a link from an email waits as well', async ({ page }) => {
   await fallAsleep();
-  expect((await page.goto('/choose-password?link=nonsense'))?.status()).toBe(503);
+  // It has the seal of the app, and the database does not know it any more.
+  const link = await newCode();
+  expect((await page.goto(`/choose-password?link=${link}`))?.status()).toBe(503);
   await expect(waiting(page)).toBeHidden({ timeout: WAKE_TAKES + 4_000 });
-  await expect(page).toHaveURL(/link=nonsense/);
+  await expect(page).toHaveURL(`${sleepySite}/choose-password?link=${link}`);
 });
 
 test('a system that does not wake says so and offers another try', async ({ page, context }) => {

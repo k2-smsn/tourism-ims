@@ -42,6 +42,7 @@ resource "aws_lambda_function" "examples" {
       DATABASE_OWNER              = local.database_owner
       TESTERS_PASSWORD_NAME       = aws_ssm_parameter.password["testers"].name
       ADMINISTRATOR_PASSWORD_NAME = aws_ssm_parameter.password["administrator"].name
+      SEAL_SECRET_NAME            = aws_ssm_parameter.seal.name
     })
   }
 
@@ -79,9 +80,9 @@ data "aws_iam_policy_document" "examples" {
   }
 
   statement {
-    sid       = "ReadThePasswords"
+    sid       = "ReadTheSecrets"
     actions   = ["ssm:GetParameter"]
-    resources = [for parameter in aws_ssm_parameter.password : parameter.arn]
+    resources = concat([for parameter in aws_ssm_parameter.password : parameter.arn], [aws_ssm_parameter.seal.arn])
   }
 
   statement {

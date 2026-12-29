@@ -152,7 +152,7 @@ export async function clearMails(): Promise<void> {
 }
 
 export function linkIn(mail: Mail | undefined): string {
-  const code = mail?.text.match(/link=([\w-]+)/)?.[1];
+  const code = mail?.text.match(/link=([\w.-]+)/)?.[1];
   if (!code) throw new Error('The email has no link.');
   return code;
 }

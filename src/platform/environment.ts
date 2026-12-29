@@ -36,6 +36,13 @@ export const environment = {
   get frontDoorSecretName() {
     return process.env.FRONT_DOOR_SECRET_NAME || null;
   },
+  // The key for the seals on sessions and links. On AWS it is a secret with this name, and elsewhere a setting.
+  get sealSecretName() {
+    return process.env.SEAL_SECRET_NAME || null;
+  },
+  get sealSecret() {
+    return required('SEAL_SECRET');
+  },
   // Set on a website for testers, whose example data goes back to its beginning.
   get examplesStartOver() {
     return process.env.EXAMPLES_START_OVER === 'yes';

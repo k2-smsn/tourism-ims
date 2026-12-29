@@ -6,6 +6,7 @@ import { environment } from '@/platform/environment';
 import { readEmail, readPersonName } from '@/platform/input';
 import { sendMail, type Mail } from '@/platform/mail';
 import { Refusal } from '@/platform/refusal';
+import { hasSeal } from '@/platform/seal';
 import { countAttempt, forgetPasswordAttempts } from './attempts';
 import { hashOf, newCode } from './codes';
 import { hashPassword, readNewPassword } from './passwords';
@@ -22,7 +23,7 @@ const expired = 'This link has expired or was already used. Please ask for a new
 
 async function saveLink(tx: Change, link: Pick<Link, 'purpose' | 'email' | 'accountId'>, hours: number): Promise<string> {
   await closeLinks(tx, link.email);
-  const code = newCode();
+  const code = await newCode();
   await tx
     .insert(accountLinks)
     .values({ ...link, codeHash: hashOf(code), expiresAt: sql`now() + make_interval(hours => ${hours})` });
@@ -139,7 +140,7 @@ const usable = (code: string, purpose: Link['purpose']) =>
 
 // The email a link was sent to, or null when the link does not work.
 export async function findLink(purpose: Link['purpose'], code: unknown): Promise<string | null> {
-  if (typeof code !== 'string') return null;
+  if (typeof code !== 'string' || !(await hasSeal(code))) return null;
   const [link] = await database().select().from(accountLinks).where(usable(code, purpose));
   return link?.email ?? null;
 }
@@ -164,6 +165,7 @@ export async function finishSignUp(
   if (input.agreed !== 'yes') {
     throw new Refusal('Please allow Islaya to use your details to prepare your trips.', 'agreed');
   }
+  if (!(await hasSeal(input.link))) throw new Refusal(expired);
   try {
     return await change(async (tx) => {
       const { email } = await takeLink(tx, 'sign_up', input.link);
@@ -189,10 +191,11 @@ export async function finishSignUp(
 export async function choosePassword(visitor: Visitor, input: { link: unknown; password: unknown }): Promise<void> {
   const password = readNewPassword(input.password);
   const email = await findLink('choose_password', input.link);
+  if (!email) throw new Refusal(expired);
 
   await change(async (tx) => {
     // The account is locked before its link, in the same order as when an administrator closes the account.
-    const [account] = await tx.select().from(accounts).where(eq(accounts.email, email ?? '')).for('update');
+    const [account] = await tx.select().from(accounts).where(eq(accounts.email, email)).for('update');
     await takeLink(tx, 'choose_password', input.link);
     if (!account || account.status === 'inactive') throw new Refusal('This account is closed. Please contact the office.');
     const passwordHash = await hashPassword(password);

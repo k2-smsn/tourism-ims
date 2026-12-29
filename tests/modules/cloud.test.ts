@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { newCode } from '@/modules/identity/codes';
 import { databaseSettings } from '@/platform/database-address';
 import { SECRET_HEADER } from '@/platform/front-door';
 import { sendMail } from '@/platform/mail';
+import { hasSeal } from '@/platform/seal';
 import { storage } from '@/platform/storage';
 import { proxy } from '@/proxy';
 import { uploadStatic } from '../../tools/upload-static';
@@ -127,11 +129,36 @@ describe('the front door', () => {
   });
 });
 
+describe('the key of the seals', () => {
+  const name = '/tourism-aws/seal';
+
+  it('comes from AWS, and nothing is taken for real while it cannot be read', async () => {
+    const elsewhere = await newCode();
+    vi.stubEnv('SEAL_SECRET_NAME', name);
+    await expect(hasSeal(elsewhere)).rejects.toThrow();
+    aws.secrets.set(name, 'another-key');
+    aws.asked.length = 0;
+    expect([await hasSeal(elsewhere), await hasSeal(await newCode())]).toEqual([false, true]);
+    // The key is read once and not for every visitor.
+    expect(aws.asked).toHaveLength(1);
+  });
+
+  it('is needed where there is no AWS', async () => {
+    vi.stubEnv('SEAL_SECRET', '');
+    await expect(newCode()).rejects.toThrow(/SEAL_SECRET is not set/);
+  });
+});
+
 it('only somebody who waits for a page is told when the database is awake', async () => {
   const ask = async (query: string, cookie?: string) =>
     (await proxy(new NextRequest(`https://islaya.example/ready${query}`, { headers: cookie ? { cookie } : {} }))).status;
   expect([await ask(''), await ask('?id=1'), await ask('', 'theme=dark')]).toEqual([404, 404, 404]);
-  expect([await ask('', '__Host-islaya=code'), await ask('', 'islaya=code'), await ask('?link=code')]).toEqual([204, 204, 204]);
+  const code = await newCode();
+  expect([await ask('', `__Host-islaya=${code}`), await ask('', `islaya=${code}`), await ask(`?link=${code}`)]).toEqual([204, 204, 204]);
+  // Neither a made-up code nor a browser that is only known leads to the database.
+  const madeUp = ['code', `${code}x`, code.replace('.', ''), `.${code}`, code.toUpperCase()];
+  for (const wrong of madeUp) expect([await ask('', `islaya=${wrong}`), await ask(`?link=${wrong}`)], wrong).toEqual([404, 404]);
+  expect(await ask('', `islaya-browser=${code}`)).toBe(404);
 });
 
 it('the timer hears of a job that failed, after the others ran', async () => {

@@ -24,6 +24,7 @@ process.env.SITE_URL = 'https://islaya.example';
 process.env.MAIL_FOLDER = `.local/test-mail/${name}`;
 process.env.FILE_FOLDER = `.local/test-files/${name}`;
 process.env.VISITOR_ADDRESS_HEADER = 'x-forwarded-for';
+process.env.SEAL_SECRET = 'a-seal-for-tests';
 
 afterAll(async () => {
   await closeDatabase();

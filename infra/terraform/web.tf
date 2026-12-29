@@ -28,10 +28,11 @@ resource "aws_lambda_function" "web" {
       AWS_LWA_INVOKE_MODE     = "response_stream"
       AWS_LWA_PORT            = "8080"
       FRONT_DOOR_SECRET_NAME  = aws_ssm_parameter.front_door.name
+      SEAL_SECRET_NAME        = aws_ssm_parameter.seal.name
     })
   }
 
-  depends_on = [aws_iam_role_policy.logs]
+  depends_on = [aws_iam_role_policy.logs, aws_iam_role_policy.seal]
 }
 
 # The address of the function is public, because CloudFront cannot sign the forms that a browser sends. The app answers
@@ -80,6 +81,31 @@ resource "aws_iam_role_policy" "front_door" {
   name   = "front-door"
   role   = aws_iam_role.app["web"].id
   policy = data.aws_iam_policy_document.front_door.json
+}
+
+# Marks the sessions and links that the app gave out. Everybody signs in again after a new one.
+resource "random_password" "seal" {
+  length  = 48
+  special = false
+}
+
+resource "aws_ssm_parameter" "seal" {
+  name  = "/${var.project}/seal"
+  type  = "SecureString"
+  value = random_password.seal.result
+}
+
+data "aws_iam_policy_document" "seal" {
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = [aws_ssm_parameter.seal.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "seal" {
+  name   = "seal"
+  role   = aws_iam_role.app["web"].id
+  policy = data.aws_iam_policy_document.seal.json
 }
 
 # THE EDGE

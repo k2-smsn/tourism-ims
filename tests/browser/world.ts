@@ -37,9 +37,12 @@ export async function addPerson(role: Role, name = 'Sam Reyes', status = 'active
   return { id: Number(row?.id), name, email };
 }
 
+// The codes made here carry the same seal as the ones of the app.
+process.env.SEAL_SECRET = environment.SEAL_SECRET;
+
 // Opens a session without the sign-in page, which has its own tests.
 export async function signIn(context: BrowserContext, person: Person): Promise<Person> {
-  const code = newCode();
+  const code = await newCode();
   await query('INSERT INTO sessions (code_hash, account_id) VALUES ($1, $2)', [hashOf(code), person.id]);
   await context.clearCookies();
   await context.addCookies([{ name: 'islaya', value: code, url: site, httpOnly: true, sameSite: 'Lax' }]);

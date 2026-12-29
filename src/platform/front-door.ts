@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { environment } from './environment';
-import { readSecret } from './secrets';
+import { readSecretOnce } from './secrets';
 
 // WHO MAY KNOCK
 // On AWS the app has a public address of its own next to the one of the website. CloudFront sends a secret with every
@@ -9,16 +9,10 @@ import { readSecret } from './secrets';
 
 export const SECRET_HEADER = 'x-front-door';
 
-let secret: Promise<string> | undefined;
-
 export async function cameThroughFrontDoor(shown: string | null): Promise<boolean> {
   const name = environment.frontDoorSecretName;
   if (!name) return true;
-  // Read once. After a failure the next request tries again, and nobody is let in until it works.
-  secret ??= readSecret(name).catch((error) => {
-    secret = undefined;
-    throw error;
-  });
-  const [expected, given] = [Buffer.from(await secret), Buffer.from(shown ?? '')];
+  // Nobody is let in while the secret cannot be read.
+  const [expected, given] = [Buffer.from(await readSecretOnce(name)), Buffer.from(shown ?? '')];
   return expected.length === given.length && timingSafeEqual(expected, given);
 }

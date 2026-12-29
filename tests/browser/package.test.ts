@@ -8,12 +8,14 @@ import { pack } from '../../tools/pack';
 import { startFakeAws, type FakeAws } from '../support/fake-aws';
 import { startFakeCloudFront } from '../support/fake-cloudfront';
 import { startSleeper } from '../support/sleeper';
-import { packedSite as website, postgresPort, WAKE_TAKES } from './settings';
+import { newCode } from '../../src/modules/identity/codes';
+import { environment, packedSite as website, postgresPort, WAKE_TAKES } from './settings';
 import { addPerson, expect, PASSWORD, query, signIn, test } from './world';
 
 // Runs exactly what AWS gets, in a folder outside the repository, with only the settings that it has there.
 const PORT = 3103;
 const NAME = '/tourism-aws/front-door';
+const SEAL_NAME = '/tourism-aws/seal';
 const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 
 test.describe.configure({ mode: 'serial' });
@@ -35,6 +37,7 @@ test.beforeAll(async () => {
   aws = await startFakeAws();
   sleeper = await startSleeper({ port: 0, database: postgresPort, wakeTakes: WAKE_TAKES });
   aws.secrets.set(NAME, 'a-secret');
+  aws.secrets.set(SEAL_NAME, environment.SEAL_SECRET);
   settings = {
     SystemRoot: process.env.SystemRoot,
     ...aws.settings,
@@ -43,6 +46,7 @@ test.beforeAll(async () => {
     FILE_BUCKET: 'private-files',
     MAIL_FROM: 'Islaya <hello@islaya.example>',
     FRONT_DOOR_SECRET_NAME: NAME,
+    SEAL_SECRET_NAME: SEAL_NAME,
     VISITOR_ADDRESS_HEADER: 'x-visitor-address',
     NODE_ENV: 'production',
   };
@@ -53,7 +57,7 @@ test.beforeAll(async () => {
   front = await startFakeCloudFront({ port: 3102, app: PORT, files: join(folder, 'static'), secret: 'a-secret' });
   await expect(async () => expect((await fetch(`${website}/sign-in`)).status).toBe(200)).toPass({ timeout: 15_000 });
   // The first request wakes the database, so the other tests do not wait for it.
-  expect((await fetch(`${website}/ready?link=none`)).status).toBe(204);
+  expect((await fetch(`${website}/ready?link=${await newCode()}`)).status).toBe(204);
 });
 
 test.afterAll(async () => {

@@ -7,7 +7,7 @@ import { environment } from '@/platform/environment';
 export type ExamplePerson = Actor & { email: string };
 
 const visitor = { address: '203.0.113.10' };
-const linkIn = (text: string) => text.match(/link=([\w-]+)/)?.[1] ?? '';
+const linkIn = (text: string) => text.match(/link=([\w.-]+)/)?.[1] ?? '';
 
 // Reads the newest email to this address from the mail folder, and removes it.
 async function takeMail(email: string): Promise<string> {

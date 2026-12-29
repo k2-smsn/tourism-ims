@@ -9,8 +9,8 @@ const everyPage = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
 ];
 
-// The front page is built once and kept at the edge, so it cannot carry a one-time script code. It shows no personal
-// data and takes no input. All other pages get their stricter policy from `src/proxy.ts`.
+// The front page is built once and is the same for everybody, so it cannot carry a one-time script code. It shows no
+// personal data and takes no input. All other pages get their stricter policy from `src/proxy.ts`.
 const frontPagePolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${developing ? " 'unsafe-eval'" : ''}`,

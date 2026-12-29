@@ -6,7 +6,7 @@ import { runJobs } from '@/jobs';
 import type { Actor } from '@/modules/access';
 import { addAppointment, askForAppointment, cancelAppointment, confirmAppointment, moveAppointment } from '@/modules/appointments';
 import { addCharge, releaseRefund } from '@/modules/billing';
-import { answerRequest, bookForCustomer, bookTrip, cancelBooking, cancelOwnTrip, confirmBooking, moveBooking, requestChange } from '@/modules/bookings';
+import { answerRequest, bookForCustomer, bookTrip, cancelBooking, cancelOwnTrip, confirmBooking, moveBooking, releaseUnpaidBookings, requestChange } from '@/modules/bookings';
 import { addCustomer } from '@/modules/customers';
 import { assignGuide, cancelDeparture, informGroup } from '@/modules/departures';
 import { answerLeave, requestLeave } from '@/modules/employees';
@@ -17,8 +17,8 @@ import { checkProof } from '@/modules/payment-proofs';
 import { askForQuotation, declineQuotation, sendQuotation } from '@/modules/quotations';
 import { addTraveler, checkDocument, listTravelers, sendDocument } from '@/modules/travelers';
 import { attackActions, fitsText } from '../support/attacks';
-import { accountant, addBooking, addOrder, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO, sendPayment } from '../support/shop';
-import { addPerson, clearMails, daysLater, mails, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
+import { accountant, addBooking, addOrder, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO, sendPayment, statusOf, type TestTrip } from '../support/shop';
+import { addPerson, clearMails, daysLater, failFor, mails, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
 const staff = () => (desk ??= addPerson('travel_staff'));
@@ -365,6 +365,20 @@ describe('reminders', () => {
     expect(await titles(60)).toHaveLength(count);
   });
 
+  it('reach everybody else when one cannot be saved', async () => {
+    const trips = [await addBooking(), await addBooking(), await addBooking()];
+    for (const trip of trips) await pay(trip, '6,000');
+    const [first] = trips;
+    await failFor('notifications', 'INSERT', sql`NEW.account_id = ${sql.raw(String(first?.customer.accountId))}`, async () => {
+      await daysLater(47, async () => expect(remindCustomers()).rejects.toThrow('The customers of 1 trip could not be reminded.'));
+    });
+    const reminded = async (trip: TestTrip | undefined) =>
+      (await rows(sql`SELECT 1 FROM notifications WHERE account_id = ${trip?.customer.accountId} AND occasion IS NOT NULL`)).length;
+    expect([await reminded(trips[0]), await reminded(trips[1]), await reminded(trips[2])]).toEqual([0, 2, 2]);
+    await daysLater(47, remindCustomers);
+    expect(await reminded(first)).toBe(2);
+  });
+
   it('leave somebody alone who just booked', async () => {
     const customer = await addPerson('customer');
     const serviceId = await addTrip('any_date');
@@ -425,6 +439,18 @@ describe('the jobs', () => {
     });
     silent.mockRestore();
     expect(report).toEqual({ first: 2, second: 'failed', third: 3 });
+  });
+
+  it('release every unpaid trip that can be released, and name the ones that cannot', async () => {
+    const [stuck, other] = [await addBooking(), await addBooking()];
+    await daysLater(3, async () => {
+      await failFor('bookings', 'UPDATE', sql`NEW.id = ${sql.raw(String(stuck.bookingId))}`, async () => {
+        await expect(releaseUnpaidBookings()).rejects.toThrow('1 unpaid booking could not be released.');
+      });
+      expect([await statusOf(stuck.bookingId), await statusOf(other.bookingId)]).toEqual(['pending', 'cancelled']);
+      expect(await releaseUnpaidBookings()).toBe(1);
+      expect(await statusOf(stuck.bookingId)).toBe('cancelled');
+    });
   });
 
   it('release a trip that nobody paid for, and say so', async () => {

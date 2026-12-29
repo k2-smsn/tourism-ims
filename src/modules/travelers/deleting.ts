@@ -4,6 +4,7 @@ import { bookingsByIds, lockBooking, type Booking } from '@/modules/bookings';
 import { dayOf, daysBetween, today } from '@/platform/clock';
 import { change, database } from '@/platform/database';
 import { removeFile } from '@/platform/files';
+import { oneByOne } from '@/platform/one-by-one';
 import { plural } from '@/platform/words';
 import { documents, travelers } from './tables';
 
@@ -55,16 +56,9 @@ export async function forgetOldPassports(): Promise<number> {
     .where(or(isNotNull(travelers.passportNumber), isNotNull(documents.id)))
     .groupBy(travelers.bookingId);
   const trips = await bookingsByIds(from, holding.map(({ id }) => id));
-  let done = 0;
-  const failures: unknown[] = [];
-  for (const trip of [...trips.values()].filter(keptLongEnough)) {
-    try {
-      done += await forgetPassportsOf(trip.id);
-    } catch (error) {
-      // One file that cannot be deleted does not keep the files of other trips.
-      failures.push(error);
-    }
-  }
-  if (failures.length > 0) throw new AggregateError(failures, `The documents of ${plural(failures.length, 'trip')} could not be deleted.`);
-  return done;
+  return oneByOne(
+    [...trips.values()].filter(keptLongEnough),
+    (trip) => forgetPassportsOf(trip.id),
+    (count) => `The documents of ${plural(count, 'trip')} could not be deleted.`,
+  );
 }

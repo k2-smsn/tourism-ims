@@ -92,6 +92,17 @@ export async function whileChanging<Result>(statement: SQL, work: () => Promise<
   throw answered.reason;
 }
 
+// Runs some work while the database refuses to save certain rows of a table.
+export async function failFor(table: string, event: 'INSERT' | 'UPDATE', which: SQL, work: () => Promise<void>): Promise<void> {
+  await rows(sql`CREATE FUNCTION fail_here() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''This row cannot be saved.''; END'`);
+  await rows(sql`CREATE TRIGGER fail_here BEFORE ${sql.raw(event)} ON ${sql.identifier(table)} FOR EACH ROW WHEN (${which}) EXECUTE FUNCTION fail_here()`);
+  try {
+    await work();
+  } finally {
+    await rows(sql`DROP FUNCTION fail_here CASCADE`);
+  }
+}
+
 // PEOPLE
 
 export const PASSWORD = 'Harbour2026';

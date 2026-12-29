@@ -3,6 +3,8 @@ import { record, theSystem, type Person } from '@/modules/audit';
 import { balanceOf } from '@/modules/billing';
 import { clock } from '@/platform/clock';
 import { change, database, type Change } from '@/platform/database';
+import { oneByOne } from '@/platform/one-by-one';
+import { plural } from '@/platform/words';
 import { cancel, closeRequests, confirm, lockBooking, nameOf } from './steps';
 import { ACTIVE_STATUSES, bookings, isActive } from './tables';
 
@@ -44,19 +46,19 @@ export async function onOrderCompleted(tx: Change, who: Person, { bookingId }: {
   record(tx, who, { action: 'Complete booking', subject: 'Bookings', subjectId: bookingId, summary: await nameOf(tx, booking) });
 }
 
+async function release(id: number): Promise<number> {
+  return change(async (tx) => {
+    const booking = await lockBooking(tx, id);
+    const { paid, waiting } = await balanceOf(tx, booking.invoiceId);
+    if (booking.status !== 'pending' || paid > 0 || waiting > 0) return 0;
+    await cancel(tx, theSystem, booking, { refundPercent: 100, reason: 'No payment arrived in time' });
+    return 1;
+  });
+}
+
 // Gives back the seats of bookings that nobody paid for in time. A booking with any payment stays for staff to decide.
 export async function releaseUnpaidBookings(): Promise<number> {
   const late = and(eq(bookings.status, 'pending'), lt(bookings.heldUntil, clock.now()));
   const rows = await database().select({ id: bookings.id }).from(bookings).where(late).orderBy(asc(bookings.id));
-  let released = 0;
-  for (const { id } of rows) {
-    await change(async (tx) => {
-      const booking = await lockBooking(tx, id);
-      const { paid, waiting } = await balanceOf(tx, booking.invoiceId);
-      if (booking.status !== 'pending' || paid > 0 || waiting > 0) return;
-      await cancel(tx, theSystem, booking, { refundPercent: 100, reason: 'No payment arrived in time' });
-      released += 1;
-    });
-  }
-  return released;
+  return oneByOne(rows, ({ id }) => release(id), (count) => `${plural(count, 'unpaid booking')} could not be released.`);
 }

@@ -4,7 +4,7 @@ import { departuresByIds } from '@/modules/departures';
 import { ordersOfBookings } from '@/modules/orders';
 import { travelersOfBookings } from '@/modules/travelers';
 import { today } from '@/platform/clock';
-import { database } from '@/platform/database';
+import { database, type Queries } from '@/platform/database';
 import { pageOf, type Pages } from '@/platform/lists';
 import { judge, type Readiness, type ReadinessState } from './judge';
 
@@ -12,8 +12,7 @@ export type { Check, CheckName, Readiness, ReadinessState } from './judge';
 
 // Answers whether a trip can leave, and who has to act when it cannot. This module only reads.
 
-async function judgeAll(bookings: BookingView[]): Promise<Map<number, Readiness>> {
-  const from = database();
+async function judgeAll(from: Queries, bookings: BookingView[]): Promise<Map<number, Readiness>> {
   const ids = bookings.map((booking) => booking.id);
   const travelers = await travelersOfBookings(from, ids);
   const orders = await ordersOfBookings(from, ids);
@@ -38,13 +37,13 @@ export async function readinessOf(actor: Actor, bookingId: number): Promise<Read
   const allowed = actor.permissions.has('bookings.view') || booking?.customer.accountId === actor.accountId;
   // A trip that ended has nothing left to prepare, also when nobody finished it yet.
   if (!allowed || !booking || !isActive(booking) || booking.endsOn < today()) return null;
-  return (await judgeAll([booking])).get(bookingId) ?? null;
+  return (await judgeAll(database(), [booking])).get(bookingId) ?? null;
 }
 
 // Every trip that is not over, for the reminders. It does not check a person, because no person asks.
-export async function comingReadiness(): Promise<{ booking: BookingView; readiness: Readiness }[]> {
-  const bookings = await comingBookings(database());
-  const found = await judgeAll(bookings);
+export async function comingReadiness(from: Queries): Promise<{ booking: BookingView; readiness: Readiness }[]> {
+  const bookings = await comingBookings(from);
+  const found = await judgeAll(from, bookings);
   return bookings.flatMap((booking) => {
     const readiness = found.get(booking.id);
     return readiness ? [{ booking, readiness }] : [];
@@ -59,7 +58,7 @@ export async function listComingTrips(
   filter: { state?: string; page?: number },
 ): Promise<Pages & { trips: ComingTrip[]; counts: Record<ReadinessState, number> }> {
   requirePermission(actor, 'bookings.view');
-  const all = (await comingReadiness()).map(({ booking, readiness }) => ({ ...booking, readiness }));
+  const all = (await comingReadiness(database())).map(({ booking, readiness }) => ({ ...booking, readiness }));
   const counts = { ready: 0, needs_work: 0, at_risk: 0 };
   for (const trip of all) counts[trip.readiness.state] += 1;
   const shown = filter.state ? all.filter((trip) => trip.readiness.state === filter.state) : all;

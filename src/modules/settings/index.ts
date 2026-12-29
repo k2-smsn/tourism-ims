@@ -10,10 +10,10 @@ import { readChoice, readEmail, readLines, readMoney, readPhone, readText, readW
 const SETTINGS = {
   officeAddress: {
     label: 'Office address',
-    initial: '12 Amihan Street, Bayview, Example City',
+    initial: '12 Amihan Street, Bayview',
     read: (value: unknown) => readText(value, 'value', 'address', 200),
   },
-  officePhone: { label: 'Office phone', initial: '0900 000 0000', read: (value: unknown) => readPhone(value, 'value') },
+  officePhone: { label: 'Office phone', initial: '0900 555 0100', read: (value: unknown) => readPhone(value, 'value') },
   officeEmail: { label: 'Office email', initial: 'hello@islaya.example', read: (value: unknown) => readEmail(value, 'value') },
   officeHours: {
     label: 'Office hours, as customers read them',

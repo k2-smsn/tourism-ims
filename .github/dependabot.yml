@@ -11,6 +11,15 @@ updates:
     groups:
       small-updates:
         update-types: [minor, patch]
+    # A new main version of these waits for something else: the Node and the PostgreSQL that AWS runs, and the lint, which
+    # has to know the version of TypeScript.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: embedded-postgres
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

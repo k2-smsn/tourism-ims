@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
@@ -82,6 +82,9 @@ export async function changeSetting(actor: Actor, input: { key: unknown; value: 
   SETTINGS[key].read(input.value);
   const value = String(input.value).replaceAll('\r\n', '\n').trim();
   await change(async (tx) => {
+    // One change of a setting at a time, so the trail names the value that was really there before. There may be no row to
+    // hold, because the first value is written in the code.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`setting ${key}`}, 0))`);
     const [row] = await tx.select().from(settings).where(eq(settings.key, key));
     const before = row?.value ?? SETTINGS[key].initial;
     if (before === value) return;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as settings from '@/modules/settings';
 import { changeSetting, listSettings, readSettings } from '@/modules/settings';
 import { attackActions, fitsText } from '../support/attacks';
-import { addPerson, outcomeOf, refusalOf, rows } from '../support/world';
+import { addPerson, outcomeOf, refusalOf, rows, whileChanging } from '../support/world';
 import { sql } from 'drizzle-orm';
 
 let number = 0;
@@ -39,6 +39,16 @@ describe('settings', () => {
     expect(await readSettings()).toEqual({ ...before, holdHours: 24 });
     const again = await outcomeOf(() => changeSetting(administrator, { key: 'holdHours', value: ' 24 ' }));
     expect(again.changed).toEqual([]);
+  });
+
+  it('name the value that was really there before, also when two people change it at once', async () => {
+    const administrator = await addPerson('administrator');
+    await changeSetting(administrator, { key: 'officePhone', value: '0900 555 0001' });
+    const change = sql`WITH held AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended('setting officePhone', 0)))
+      UPDATE settings SET value = '0900 555 0002' FROM held WHERE key = 'officePhone'`;
+    await whileChanging(change, () => changeSetting(administrator, { key: 'officePhone', value: '0900 555 0003' }));
+    const [entry] = await rows<{ changes: unknown }>(sql`SELECT changes FROM audit_entries ORDER BY id DESC LIMIT 1`);
+    expect(JSON.stringify(entry?.changes)).toMatch(/0900 555 0002.*0900 555 0003/);
   });
 
   it('refuse a value that would break the work', async () => {

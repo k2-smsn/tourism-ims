@@ -101,6 +101,11 @@ export function requireActive(booking: Booking): void {
   if (!isActive(booking)) throw new Refusal(`This booking is ${booking.status}.`);
 }
 
+// A request that still waits when a booking ends has nothing left to change. The customer reads the answer.
+export async function closeRequests(tx: Change, bookingId: number, answer: string): Promise<void> {
+  await tx.update(requests).set({ status: 'rejected', answer }).where(and(eq(requests.bookingId, bookingId), eq(requests.status, 'pending')));
+}
+
 export async function confirm(tx: Change, who: Person, booking: Booking, reason: string): Promise<void> {
   await tx.update(bookings).set({ status: 'confirmed' }).where(eq(bookings.id, booking.id));
   record(tx, who, {
@@ -123,11 +128,7 @@ export function refundShare(startsOn: Day): number {
 export async function cancel(tx: Change, who: Person, booking: Booking, input: { refundPercent: number; reason: string }): Promise<void> {
   const { refundPercent, reason } = input;
   await tx.update(bookings).set({ status: 'cancelled', cancelReason: reason, cancelledAt: clock.now() }).where(eq(bookings.id, booking.id));
-  // A request that still waits has nothing left to change.
-  await tx
-    .update(requests)
-    .set({ status: 'rejected', answer: 'The trip was cancelled.' })
-    .where(and(eq(requests.bookingId, booking.id), eq(requests.status, 'pending')));
+  await closeRequests(tx, booking.id, 'The trip was cancelled.');
   if (booking.departureId) await releaseSeats(tx, booking.departureId, booking.people);
   await cancelInvoice(tx, who, { invoiceId: booking.invoiceId, refundPercent, reason: 'the trip was cancelled' });
   record(tx, who, {

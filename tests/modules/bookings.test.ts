@@ -1,17 +1,20 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { theSystem } from '@/modules/audit';
 import { balanceOf } from '@/modules/billing';
 import * as bookings from '@/modules/bookings';
 import {
   answerRequest, bookForCustomer, bookingsByIds, bookingsOfDepartures, bookTrip, cancelBooking, cancelOwnTrip, confirmBooking,
   findBooking, findOwnTrip, listBookings, listOwnTrips, moveBooking, releaseUnpaidBookings, requestChange,
+  waitingRequests,
 } from '@/modules/bookings';
 import { publishService } from '@/modules/catalog';
-import { cancelDeparture } from '@/modules/departures';
+import { cancelDeparture, completeDeparture } from '@/modules/departures';
+import { completeOrder, onBookingCancelled, skipTask } from '@/modules/orders';
 import { checkProof } from '@/modules/payment-proofs';
-import { database } from '@/platform/database';
+import { change, database } from '@/platform/database';
 import { attackActions, fitsText, madeUpId } from '../support/attacks';
-import { addBooking, addTour, addTrip, comingDay, manager, pay, sendPayment, statusOf } from '../support/shop';
+import { addBooking, addOrder, addTour, addTrip, comingDay, manager, pay, sendPayment, statusOf } from '../support/shop';
 import { addPerson, daysLater, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
@@ -218,6 +221,41 @@ describe('a booking', () => {
       expect(await refusalOf(work)).toMatch(/is (already )?cancelled/);
     }
     expect(await seatsOf(trip.departureId)).toBe(0);
+  });
+
+  it('that is completed stays completed, and its open request is closed with an answer', async () => {
+    const desk = await staff();
+    const trip = await addOrder(desk, { inDays: 5 });
+    const { bookingId, orderId, customer } = trip;
+    await requestChange(customer, { bookingId, kind: 'cancel', departureId: '', startsOn: '', reason: 'Ill' });
+    const requestId = await requestOf(bookingId);
+    const waiting = await waitingRequests(database());
+    for (const taskId of trip.taskIds) await skipTask(desk, { taskId, reason: 'Not needed' });
+    await daysLater(20, async () => {
+      await completeDeparture(await manager(), { departureId: trip.departureId });
+      const { changed } = await outcomeOf(() => completeOrder(desk, { orderId }));
+      expect(changed).toEqual([...AUDIT, 'bookings', 'change_requests', 'service_orders']);
+      expect(await waitingRequests(database())).toBe(waiting - 1);
+      expect((await findOwnTrip(customer, bookingId))?.requests[0]).toMatchObject({ status: 'rejected', answer: 'The trip was over before the office answered.' });
+
+      // A request from before that rule is still open, and somebody has an old page with it.
+      await rows(sql`UPDATE change_requests SET status = 'pending', answer = NULL WHERE id = ${requestId}`);
+      for (const work of [
+        () => answerRequest(desk, { requestId, decision: 'approved', answer: '', fee: '' }),
+        () => answerRequest(desk, { requestId, decision: 'rejected', answer: 'Too late', fee: '' }),
+        () => cancelBooking(desk, { bookingId, ...cancelled }),
+        () => cancelOwnTrip(customer, { bookingId }),
+        () => requestChange(customer, { bookingId, kind: 'cancel', departureId: '', startsOn: '', reason: 'Again' }),
+      ]) {
+        const outcome = await outcomeOf(work);
+        expect(outcome.refusal).toMatch(/is completed/);
+        expect(outcome.changed).toEqual([]);
+      }
+      // Finished work stays finished, whoever says that the trip was cancelled.
+      await change((tx) => onBookingCancelled(tx, theSystem, { bookingId }));
+    });
+    const { status } = await one<{ status: string }>(sql`SELECT status FROM service_orders WHERE id = ${orderId}`);
+    expect([await statusOf(bookingId), status, await seatsOf(trip.departureId)]).toEqual(['completed', 'completed', 2]);
   });
 
   it('is found by number, name and state', async () => {

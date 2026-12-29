@@ -60,6 +60,7 @@ else is **Needs work**.
 - A customer cancels an unpaid booking at once. After a payment they send a request, and travel staff answer it.
 - A booking is not cancelled while a payment is being checked. When the agency cancels a departure, a payment that is
   checked later is refunded in full.
+- A request that still waits when the trip is completed is closed by itself, with a note that the customer can read.
 - Rescheduling moves the due dates and open tasks with the trip, and can add a fee of PHP 500.
 - Trips can be booked from tomorrow up to two years ahead.
 

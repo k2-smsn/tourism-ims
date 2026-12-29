@@ -36,8 +36,13 @@ export async function onBookingMoved(tx: Change, _: Person, { bookingId, from, t
     .where(and(inArray(tasks.orderId, own), eq(tasks.status, 'to_do')));
 }
 
+// Work that is finished stays finished.
 export async function onBookingCancelled(tx: Change, who: Person, { bookingId }: { bookingId: number }): Promise<void> {
-  const [order] = await tx.update(orders).set({ status: 'cancelled', holdReason: null }).where(eq(orders.bookingId, bookingId)).returning();
+  const [order] = await tx
+    .update(orders)
+    .set({ status: 'cancelled', holdReason: null })
+    .where(and(eq(orders.bookingId, bookingId), inArray(orders.status, ['open', 'on_hold'])))
+    .returning();
   if (order) record(tx, who, { action: 'Cancel order', subject: 'Orders', subjectId: order.id, summary: `Order ${order.id}: the trip was cancelled` });
 }
 

@@ -89,6 +89,7 @@ export async function answerRequest(
       .where(and(eq(requests.id, id), eq(requests.status, 'pending')))
       .returning();
     if (!request) throw new Refusal('This request was already answered.');
+    requireActive(booking);
     record(tx, actor, {
       action: 'Answer request',
       subject: 'Bookings',

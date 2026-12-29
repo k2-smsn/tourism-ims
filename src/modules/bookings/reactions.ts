@@ -3,7 +3,7 @@ import { record, theSystem, type Person } from '@/modules/audit';
 import { balanceOf } from '@/modules/billing';
 import { clock } from '@/platform/clock';
 import { change, database, type Change } from '@/platform/database';
-import { cancel, confirm, lockBooking, nameOf } from './steps';
+import { cancel, closeRequests, confirm, lockBooking, nameOf } from './steps';
 import { ACTIVE_STATUSES, bookings, isActive } from './tables';
 
 // WHAT HAPPENS BY ITSELF
@@ -40,6 +40,7 @@ export async function onOrderCompleted(tx: Change, who: Person, { bookingId }: {
     .where(and(eq(bookings.id, bookingId), eq(bookings.status, 'confirmed')))
     .returning();
   if (!booking) throw new Error(`Booking ${bookingId} is not confirmed.`);
+  await closeRequests(tx, bookingId, 'The trip was over before the office answered.');
   record(tx, who, { action: 'Complete booking', subject: 'Bookings', subjectId: bookingId, summary: await nameOf(tx, booking) });
 }
 

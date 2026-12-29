@@ -17,6 +17,7 @@ Each kind of work belongs to one role. Nobody approves their own request, and se
 
 Customers can be viewed by the manager, travel staff and accounting. Invoices can be viewed by the same three.
 A role permission can be taken away and given back, but never given to a role whose job it is not.
+When a permission is taken away, a page leaves out what belongs to it and shows the rest.
 A person is signed out after an hour without use, and after twelve hours in any case.
 After 5 wrong passwords for one email, or 30 from one internet address, nobody signs in from there for 15 minutes. With the
 newer kind of address (IPv6), the whole network of a home or server counts as one. A browser in which somebody signed in to the

@@ -47,7 +47,7 @@ export default async function MyTripPage({ params }: PageProps<'/my-trips/[id]'>
             {showDates(booking.startsOn, booking.endsOn)}, {plural(booking.people, 'person', 'people')}
           </p>
         </div>
-        {active && <PaySheet invoice={invoice} balance={balance} />}
+        {active && actor.permissions.has('payments.send') && <PaySheet invoiceId={invoice.id} balance={balance} />}
       </div>
       <NextStep booking={booking} />
       <div className="grid items-start gap-10 lg:grid-cols-2">

@@ -21,16 +21,20 @@ export interface Balance extends Sums {
   owed: Centavos;
   // The down payment is there, so the trip can be confirmed.
   covered: boolean;
+  // What the next payment has to be: the rest of the down payment first, and then everything that is left.
+  next: Centavos;
   dueOn: Day | null;
 }
 
 // The one place that says what is owed.
 function balanceFrom(invoice: Invoice, sums: Sums): Balance {
-  const { total, paid, refunded, refunding } = sums;
+  const { total, paid, waiting, refunded, refunding } = sums;
   const kept = paid - refunded - refunding;
   const owed = Math.max(0, total - kept);
   const covered = kept >= Math.min(invoice.downPayment, total);
-  return { ...sums, owed, covered, dueOn: owed === 0 ? null : covered ? invoice.balanceDueOn : invoice.firstDueOn };
+  const open = Math.max(0, owed - waiting);
+  const next = covered ? open : Math.min(open, Math.max(100, invoice.downPayment - paid - waiting));
+  return { ...sums, owed, covered, next, dueOn: owed === 0 ? null : covered ? invoice.balanceDueOn : invoice.firstDueOn };
 }
 
 const sumOf = (amount: AnyPgColumn, which: SQL = sql`true`) => sql`coalesce(sum(${amount}) FILTER (WHERE ${which}), 0)`.mapWith(Number);

@@ -85,13 +85,14 @@ attackActions(
 describe('what is owed', () => {
   it('starts with a down payment and a later balance', async () => {
     const invoiceId = await add(60);
-    expect(await balance(invoiceId)).toMatchObject({ total: 1_000_000, owed: 1_000_000, covered: false, dueOn: addDays(today(), 2) });
+    expect(await balance(invoiceId)).toMatchObject({ total: 1_000_000, owed: 1_000_000, covered: false, next: 300_000, dueOn: addDays(today(), 2) });
     await give(invoiceId, 299_999);
-    expect((await balance(invoiceId)).covered).toBe(false);
+    // The smallest payment is one peso.
+    expect(await balance(invoiceId)).toMatchObject({ covered: false, next: 100 });
     await give(invoiceId, 1);
-    expect(await balance(invoiceId)).toMatchObject({ owed: 700_000, covered: true, dueOn: addDays(today(), 45) });
+    expect(await balance(invoiceId)).toMatchObject({ owed: 700_000, covered: true, next: 700_000, dueOn: addDays(today(), 45) });
     await give(invoiceId, 700_000);
-    expect(await balance(invoiceId)).toMatchObject({ owed: 0, dueOn: null });
+    expect(await balance(invoiceId)).toMatchObject({ owed: 0, next: 0, dueOn: null });
   });
 
   it('is all of it at once when the trip is too close for two payments', async () => {

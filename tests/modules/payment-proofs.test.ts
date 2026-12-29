@@ -70,6 +70,14 @@ describe('sending a payment', () => {
     expect((await proofsOfInvoice(trip.customer, trip.invoiceId)).length).toBeGreaterThan(0);
   });
 
+  it('can be stopped for customers, who still see what they sent before', async () => {
+    const { customer, invoiceId } = await sent();
+    const permissions = new Set([...customer.permissions].filter((one) => one !== 'payments.send'));
+    expect(await proofsOfInvoice({ ...customer, permissions }, invoiceId)).toHaveLength(1);
+    expect(await proofsOfInvoice({ ...(await addPerson('customer')), permissions }, invoiceId)).toEqual([]);
+    expect(await refusalOf(() => sendProof({ ...customer, permissions }, { ...details(), invoiceId }))).toMatch(/does not include/);
+  });
+
   it('is done by staff while the account of the customer is closed', async () => {
     const trip = await addBooking();
     const person = await addPerson('travel_staff');

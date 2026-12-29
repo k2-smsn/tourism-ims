@@ -13,13 +13,8 @@ import { sendProofAction } from '../my-trips/actions';
 
 const inPesos = (amount: number) => (amount / 100).toFixed(2);
 
-// What the next payment has to be: the rest of the down payment first, and then everything that is left.
-function nextAmount({ downPayment }: { downPayment: number }, { owed, waiting, paid, covered }: Balance): number {
-  return covered ? owed - waiting : Math.min(owed - waiting, Math.max(100, downPayment - paid - waiting));
-}
-
-export async function PaySheet({ invoice, balance }: { invoice: { id: number; downPayment: number }; balance: Balance }) {
-  if (balance.owed - balance.waiting <= 0) return null;
+export async function PaySheet({ invoiceId, balance }: { invoiceId: number; balance: Balance }) {
+  if (balance.next === 0) return null;
   const { paymentInstructions } = await readSettings();
   return (
     <Sheet
@@ -34,12 +29,12 @@ export async function PaySheet({ invoice, balance }: { invoice: { id: number; do
       action={sendProofAction}
       submit="Send the receipt"
     >
-      <input type="hidden" name="invoiceId" value={invoice.id} />
+      <input type="hidden" name="invoiceId" value={invoiceId} />
       <Field
         name="amount"
         label="Amount in pesos"
         inputMode="decimal"
-        defaultValue={inPesos(nextAmount(invoice, balance))}
+        defaultValue={inPesos(balance.next)}
         hint={`${showMoney(balance.owed - balance.waiting)} is left in total.`}
         required
       />

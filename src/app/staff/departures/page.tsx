@@ -27,13 +27,14 @@ export default async function DeparturesPage({ searchParams }: PageProps<'/staff
   const departures = await listDepartures(actor, { when: valueOf(query, 'when') });
   const id = idOf(query);
   const chosen = id ? await findDeparture(actor, id) : null;
-  const manages = actor.permissions.has('departures.manage');
-  const tours = manages ? (await listServices(actor)).filter(({ kind }) => kind === 'scheduled') : [];
+  // A new departure starts with the choice of a tour, so it needs both.
+  const adds = actor.permissions.has('departures.manage') && actor.permissions.has('catalog.view');
+  const tours = adds ? (await listServices(actor)).filter(({ kind }) => kind === 'scheduled') : [];
   return (
     <SignedInFrame actor={actor}>
       <PageTitle
         action={
-          manages && (
+          adds && (
             <Sheet open="Add a departure" title="Add a departure" action={addDepartureAction} submit="Add departure">
               <SelectField name="serviceId" label="Tour" options={tours.map((tour) => ({ value: String(tour.id), label: tour.name }))} choose="Choose a tour" required />
               <Field name="startsOn" label="First day" type="date" min={addDays(today(), 1)} max={addDays(today(), 730)} required />

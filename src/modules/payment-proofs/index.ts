@@ -70,7 +70,7 @@ async function belongsTo(from: Queries, actor: Actor, customerId: number): Promi
 }
 
 export async function proofsOfInvoice(actor: Actor, invoiceId: unknown): Promise<Proof[]> {
-  requireOneOf(actor, 'payments.view', 'payments.send');
+  requireOneOf(actor, 'payments.view', 'payments.send', 'trips.own');
   const rows = await database().select().from(proofs).where(eq(proofs.invoiceId, readId(invoiceId, 'an invoice'))).orderBy(desc(proofs.id));
   const [first] = rows;
   if (!first || (!actor.permissions.has('payments.view') && !(await belongsTo(database(), actor, first.customerId)))) return [];

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Link } from '@/ui/link';
 import type { Actor } from '@/modules/access';
-import { findInvoice } from '@/modules/billing';
 import { findBooking, isActive, listBookings, type BookingView, type ChangeRequest } from '@/modules/bookings';
 import { proofsOfInvoice } from '@/modules/payment-proofs';
 import { readinessOf } from '@/modules/readiness';
@@ -98,7 +97,8 @@ async function BookingDetail({ actor, booking, requests }: { actor: Actor; booki
   const manages = active && actor.permissions.has('bookings.manage');
   // Staff send a payment only for somebody who cannot do it online.
   const sends = active && !customer.online && actor.permissions.has('payments.send');
-  const invoice = sends ? await findInvoice(actor, booking.invoiceId) : null;
+  const seesProofs = actor.permissions.has('payments.view') || actor.permissions.has('payments.send');
+  const proofs = seesProofs ? await proofsOfInvoice(actor, booking.invoiceId) : [];
   const { rescheduleFee } = await readSettings();
   const readiness = await readinessOf(actor, booking.id);
   const hidden = <input type="hidden" name="bookingId" value={booking.id} />;
@@ -190,8 +190,8 @@ async function BookingDetail({ actor, booking, requests }: { actor: Actor; booki
         </div>
       )}
       <TravelersPanel actor={actor} booking={booking} />
-      <BalancePanel balance={balance} action={invoice && <PaySheet invoice={invoice} balance={balance} />} />
-      <ProofsPanel proofs={await proofsOfInvoice(actor, booking.invoiceId)} />
+      <BalancePanel balance={balance} action={sends && <PaySheet invoiceId={booking.invoiceId} balance={balance} />} />
+      <ProofsPanel proofs={proofs} />
       {requests.some(({ status }) => status !== 'pending') && (
         <Panel title="Earlier requests">
           <Lines>

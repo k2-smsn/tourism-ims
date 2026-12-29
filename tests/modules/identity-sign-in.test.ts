@@ -108,6 +108,18 @@ describe('an open session', () => {
     expect(await findActor(code, 'x')).toBeNull();
   });
 
+  it('ends after twelve hours, however busy it is', async () => {
+    const { email, accountId } = await addPerson('customer');
+    const code = await signIn(freshVisitor(), { email, password: PASSWORD });
+    const started = (age: string) => database().execute(sql`UPDATE sessions SET created_at = now() - ${age}::interval, last_seen_at = now() WHERE account_id = ${accountId}`);
+    await started('11 hours 59 minutes');
+    expect(await findActor(code, 'x')).not.toBeNull();
+    await started('12 hours');
+    expect(await findActor(code, 'x')).toBeNull();
+    await forgetOldVisits();
+    expect(await rows(sql`SELECT 1 FROM sessions WHERE account_id = ${accountId}`)).toEqual([]);
+  });
+
   it('is not opened by a code that does not exist, or by the stored hash', async () => {
     const { email } = await addPerson('customer');
     await signIn(freshVisitor(), { email, password: PASSWORD });

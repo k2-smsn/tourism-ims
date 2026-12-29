@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, not, sql } from 'drizzle-orm';
 import { permissionsOf, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { change, database, type Change } from '@/platform/database';
@@ -9,7 +9,12 @@ import { hashOf, newCode } from './codes';
 import { passwordFits, readPassword } from './passwords';
 import { accounts, sessions } from './tables';
 
-export const IDLE_MINUTES = 60;
+const IDLE_MINUTES = 60;
+// A working day. Somebody who never pauses signs in again after it, so a session that was stolen does not work for ever.
+const LONGEST_HOURS = 12;
+
+// Says in a query that a session opens nothing any more.
+export const isOver = sql`(${sessions.lastSeenAt} <= now() - make_interval(mins => ${IDLE_MINUTES}) OR ${sessions.createdAt} <= now() - make_interval(hours => ${LONGEST_HOURS}))`;
 
 // Somebody who is not signed in. Only their internet address is known.
 export interface Visitor {
@@ -25,11 +30,7 @@ export const visitorPerson = (visitor: Visitor) => ({
 
 export async function openSession(tx: Change, account: typeof accounts.$inferSelect, address: string): Promise<string> {
   const code = newCode();
-  await tx
-    .delete(sessions)
-    .where(
-      and(eq(sessions.accountId, account.id), sql`${sessions.lastSeenAt} <= now() - make_interval(mins => ${IDLE_MINUTES})`),
-    );
+  await tx.delete(sessions).where(and(eq(sessions.accountId, account.id), isOver));
   await tx.insert(sessions).values({ codeHash: hashOf(code), accountId: account.id });
   await tx.update(accounts).set({ lastSignInAt: sql`now()` }).where(eq(accounts.id, account.id));
   record(
@@ -77,13 +78,7 @@ export async function findActor(code: string, address: string): Promise<Actor | 
     })
     .from(sessions)
     .innerJoin(accounts, eq(accounts.id, sessions.accountId))
-    .where(
-      and(
-        eq(sessions.codeHash, hashOf(code)),
-        eq(accounts.status, 'active'),
-        sql`${sessions.lastSeenAt} > now() - make_interval(mins => ${IDLE_MINUTES})`,
-      ),
-    );
+    .where(and(eq(sessions.codeHash, hashOf(code)), eq(accounts.status, 'active'), not(isOver)));
   if (!row) return null;
   if (!row.seenLately) {
     await database().update(sessions).set({ lastSeenAt: sql`now()` }).where(eq(sessions.codeHash, hashOf(code)));

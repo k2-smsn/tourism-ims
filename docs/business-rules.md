@@ -17,6 +17,7 @@ Each kind of work belongs to one role. Nobody approves their own request, and se
 
 Customers can be viewed by the manager, travel staff and accounting. Invoices can be viewed by the same three.
 A role permission can be taken away and given back, but never given to a role whose job it is not.
+A person is signed out after an hour without use, and after twelve hours in any case.
 
 ## Trip readiness
 

@@ -32,10 +32,8 @@ export async function tripFor(from: Queries, actor: Actor, bookingId: number): P
 async function withDocuments(from: Queries, rows: Traveler[]): Promise<TravelerView[]> {
   if (rows.length === 0) return [];
   const all = await from.select().from(documents).where(inArray(documents.travelerId, rows.map((row) => row.id))).orderBy(asc(documents.id));
-  return rows.map((row) => ({
-    ...row,
-    documents: all.filter((one) => one.travelerId === row.id).map(({ fileKey: _, ...document }) => document),
-  }));
+  const owned = Map.groupBy(all, (one) => one.travelerId);
+  return rows.map((row) => ({ ...row, documents: (owned.get(row.id) ?? []).map(({ fileKey: _, ...document }) => document) }));
 }
 
 export async function listTravelers(actor: Actor, bookingId: unknown): Promise<TravelerView[]> {

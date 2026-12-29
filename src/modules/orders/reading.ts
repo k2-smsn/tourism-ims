@@ -28,8 +28,9 @@ async function withTasks(from: Queries, rows: Order[]): Promise<OrderView[]> {
   const all = await from.select().from(tasks).where(inArray(tasks.orderId, rows.map((row) => row.id))).orderBy(asc(tasks.dueOn), asc(tasks.id));
   const names = await accountNames(from, rows.map((row) => row.assignedTo));
   const suppliers = await suppliersByIds(from, all.map((task) => task.supplierId));
+  const owned = Map.groupBy(all, (task) => task.orderId);
   return rows.map((row) => {
-    const own = all.filter((task) => task.orderId === row.id);
+    const own = owned.get(row.id) ?? [];
     return {
       ...row,
       state: stateOf(row, own),

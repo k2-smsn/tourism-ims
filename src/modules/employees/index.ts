@@ -42,7 +42,8 @@ export async function listEmployees(actor: Actor): Promise<(StaffMember & { leav
     .from(leaves)
     .where(and(eq(leaves.status, 'approved'), gte(leaves.endsOn, today())))
     .orderBy(asc(leaves.startsOn));
-  return members.map((member) => ({ ...member, leaves: coming.filter((leave) => leave.accountId === member.accountId) }));
+  const owned = Map.groupBy(coming, (leave) => leave.accountId);
+  return members.map((member) => ({ ...member, leaves: owned.get(member.accountId) ?? [] }));
 }
 
 export async function listLeaveRequests(actor: Actor): Promise<(Leave & { name: string })[]> {

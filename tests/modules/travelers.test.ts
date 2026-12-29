@@ -237,6 +237,22 @@ describe('a document', () => {
     expect(await refusalOf(() => checkDocument(person, { documentId, decision: 'verified', reason: '' }))).toMatch(/already checked/);
   });
 
+  it('is not checked any more when the trip is cancelled or completed', async () => {
+    for (const status of ['cancelled', 'completed']) {
+      const { bookingId, documentId } = await sent(await addPerson('customer'));
+      const end = (to: string) =>
+        rows(sql`UPDATE bookings SET status = ${to}, cancel_reason = ${to === 'cancelled' ? 'x' : null}, cancelled_at = ${to === 'cancelled' ? new Date() : null} WHERE id = ${bookingId}`);
+      await end(status);
+      for (const decision of ['rejected', 'verified']) {
+        const { refusal, changed } = await outcomeOf(async () => checkDocument(await staff(), { documentId, decision, reason: 'Dark' }));
+        expect(refusal, decision).toMatch(new RegExp(`is ${status}`));
+        expect(changed).toEqual([]);
+      }
+      await end('confirmed');
+      await checkDocument(await staff(), { documentId, decision: 'verified', reason: '' });
+    }
+  });
+
   it('is never checked by the customer who sent it', async () => {
     const customer = await addPerson('customer');
     const { documentId } = await sent(customer);

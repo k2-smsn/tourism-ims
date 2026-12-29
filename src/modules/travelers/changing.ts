@@ -157,16 +157,20 @@ export async function checkDocument(actor: Actor, input: { documentId: unknown; 
   const status = readChoice(input.decision, ['verified', 'rejected'], 'decision', 'answer');
   const reason = optional(input.reason, (value) => readText(value, 'reason', 'reason', 300));
   if (status === 'rejected' && !reason) throw new Refusal('Say what is wrong, so the customer can send it again.', 'reason');
+  const gone = 'This document was already checked or replaced.';
   await change(async (tx) => {
+    const [found] = await tx.select().from(documents).innerJoin(travelers, eq(travelers.id, documents.travelerId)).where(eq(documents.id, id));
+    if (!found) throw new Refusal(gone);
+    const { travelers: traveler } = found;
+    await tripFor(tx, actor, traveler.bookingId);
+    // Nobody could send a rejected document again for a trip that is over or cancelled.
+    requireActive(await lockBooking(tx, traveler.bookingId));
     const [document] = await tx
       .update(documents)
       .set({ status, reason: status === 'rejected' ? reason : null })
       .where(and(eq(documents.id, id), eq(documents.status, 'pending')))
       .returning();
-    if (!document) throw new Refusal('This document was already checked or replaced.');
-    const [traveler] = await tx.select().from(travelers).where(eq(travelers.id, document.travelerId));
-    if (!traveler) throw new Error(`The traveler of document ${id} is missing.`);
-    await tripFor(tx, actor, traveler.bookingId);
+    if (!document) throw new Refusal(gone);
     record(tx, actor, {
       action: status === 'verified' ? 'Verify travel document' : 'Reject travel document',
       subject: 'Bookings',

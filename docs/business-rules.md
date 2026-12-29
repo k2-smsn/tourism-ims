@@ -86,6 +86,7 @@ else is **Needs work**.
   was rejected, and the old one is deleted.
 - Travel staff enter travelers, send documents and payments, and accept a price only for a customer who cannot do it
   online, because there is no account or it is closed. When the account is opened again, the customer does it again.
+- Documents are checked until the trip is completed or cancelled.
 - Passport numbers and the files of IDs, passports and visas are deleted 30 days after the last day of the trip, or 30
   days after it was cancelled. Names, birthdates, contacts and payment proofs stay.
 - An ID or passport opens only for the customer and the travel staff who work on the trip. A guide sees the names, special

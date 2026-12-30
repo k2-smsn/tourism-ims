@@ -1,0 +1,1 @@
+export { renewShowcase } from './copy';

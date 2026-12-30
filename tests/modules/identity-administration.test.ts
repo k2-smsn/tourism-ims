@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { STAFF_ROLES } from '@/modules/access';
 import * as identity from '@/modules/identity';
 import {
-  changeRole, choosePassword, closeAccount, findActor, findLink, inviteFirstAdministrator, inviteStaff, listAccounts,
+  changeRole, choosePassword, closeAccount, findActor, findLink, inviteStaff, listAccounts,
   reopenAccount, sendPasswordLink, signIn,
 } from '@/modules/identity';
+import { inviteFirstAdministrator } from '@/modules/identity/system';
 import { attackActions, fitsName, madeUpId } from '../support/attacks';
 import { addPerson, clearMails, linkIn, mails, one, outcomeOf, PASSWORD, refusalOf } from '../support/world';
 
@@ -60,7 +61,7 @@ attackActions(
   // These belong to visitors or to everybody, and have their own tests.
   [
     'accountNames', 'closedAccounts', 'lockStaffMember', 'staffMembers',
-    'changePassword', 'choosePassword', 'findActor', 'findLink', 'finishSignUp', 'forgetOldVisits', 'inviteFirstAdministrator',
+    'changePassword', 'choosePassword', 'findActor', 'findLink', 'finishSignUp',
     'readOwnAccount', 'rememberBrowser', 'renameAccount', 'requestPasswordLink', 'requestSignUp', 'signIn', 'signOut',
   ],
 );

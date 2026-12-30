@@ -5,9 +5,10 @@ import { publishService } from '@/modules/catalog';
 import { addCustomer } from '@/modules/customers';
 import * as quotations from '@/modules/quotations';
 import {
-  acceptQuotation, askForCustomer, askForQuotation, declineQuotation, findOwnQuotation, findQuotation, forgetOldWishes, listOwnQuotations,
+  acceptQuotation, askForCustomer, askForQuotation, declineQuotation, findOwnQuotation, findQuotation, listOwnQuotations,
   listQuotations, sendQuotation,
 } from '@/modules/quotations';
+import { forgetOldWishes } from '@/modules/quotations/system';
 import { attackActions, fitsText, madeUpId } from '../support/attacks';
 import { addTrip, comingDay, manager } from '../support/shop';
 import { addPerson, daysLater, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
@@ -92,7 +93,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['forgetOldWishes', 'quotationsAskedBetween', 'waitingQuotations'],
+  ['quotationsAskedBetween', 'waitingQuotations'],
 );
 
 describe('asking for a price', () => {

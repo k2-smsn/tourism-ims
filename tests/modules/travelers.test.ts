@@ -6,8 +6,9 @@ import { bookTrip, cancelBooking, DAYS_KEPT } from '@/modules/bookings';
 import { assignOrder } from '@/modules/orders';
 import * as travelers from '@/modules/travelers';
 import {
-  addTraveler, checkDocument, forgetOldDetails, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
+  addTraveler, checkDocument, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
 } from '@/modules/travelers';
+import { forgetOldDetails } from '@/modules/travelers/system';
 import { database } from '@/platform/database';
 import { attackActions, fitsName, fitsText } from '../support/attacks';
 import { addBooking, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO, shownPrice } from '../support/shop';
@@ -105,7 +106,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['filesOfTravelers', 'travelersOfBookings', 'forgetOldDetails'],
+  ['filesOfTravelers', 'travelersOfBookings'],
 );
 
 describe('travelers', () => {

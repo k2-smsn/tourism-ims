@@ -1,0 +1,1 @@
+export { forgetOldWishes } from './deleting';

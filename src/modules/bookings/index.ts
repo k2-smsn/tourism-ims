@@ -1,7 +1,7 @@
-export { DAYS_KEPT, forgetOldNotes, lastDayToForget } from './deleting';
+export { DAYS_KEPT, lastDayToForget } from './deleting';
 export { answerRequest, bookForCustomer, cancelBooking, confirmBooking, moveBooking } from './desk';
 export { bookTrip, cancelOwnTrip, requestChange } from './own-trips';
-export { onDepartureCancelled, onInvoiceChanged, onOrderCompleted, releaseUnpaidBookings } from './reactions';
+export { onDepartureCancelled, onInvoiceChanged, onOrderCompleted } from './reactions';
 export {
   bookingOfInvoice, bookingsByIds, bookingsMadeBetween, bookingsOfDepartures, comingBookings, findBooking, findOwnTrip,
   listBookings, listOwnTrips, ofTripOverBy, waitingRequests, type BookingView,

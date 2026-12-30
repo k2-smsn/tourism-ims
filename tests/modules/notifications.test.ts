@@ -6,12 +6,14 @@ import { runJobs } from '@/jobs';
 import type { Actor } from '@/modules/access';
 import { addAppointment, askForAppointment, cancelAppointment, confirmAppointment, moveAppointment } from '@/modules/appointments';
 import { addCharge, releaseRefund } from '@/modules/billing';
-import { answerRequest, bookForCustomer, bookTrip, cancelBooking, cancelOwnTrip, confirmBooking, moveBooking, releaseUnpaidBookings, requestChange } from '@/modules/bookings';
+import { answerRequest, bookForCustomer, bookTrip, cancelBooking, cancelOwnTrip, confirmBooking, moveBooking, requestChange } from '@/modules/bookings';
+import { releaseUnpaidBookings } from '@/modules/bookings/system';
 import { addCustomer } from '@/modules/customers';
 import { assignGuide, cancelDeparture, informGroup } from '@/modules/departures';
 import { answerLeave, requestLeave } from '@/modules/employees';
 import * as notifications from '@/modules/notifications';
-import { listMessages, openMessage, readAllMessages, remindCustomers, sendAnnouncement, sendWaitingMails, whatWaits } from '@/modules/notifications';
+import { listMessages, openMessage, readAllMessages, sendAnnouncement, whatWaits } from '@/modules/notifications';
+import { remindCustomers, sendWaitingMails } from '@/modules/notifications/system';
 import { assignOrder } from '@/modules/orders';
 import { checkProof } from '@/modules/payment-proofs';
 import { askForQuotation, declineQuotation, sendQuotation } from '@/modules/quotations';
@@ -50,7 +52,7 @@ attackActions(
       accepts: { title: fitsText(120), text: fitsText(2000) },
     },
   },
-  ['listMessages', 'openMessage', 'readAllMessages', 'remindCustomers', 'sendWaitingMails', 'tellAbout', 'whatWaits'],
+  ['listMessages', 'openMessage', 'readAllMessages', 'tellAbout', 'whatWaits'],
 );
 
 describe('a customer hears', () => {

@@ -1,9 +1,10 @@
 import next from 'eslint-config-next/core-web-vitals';
 import typescript from 'eslint-config-next/typescript';
 
-const insideModule = {
-  group: ['**/modules/*/*'],
-  message: 'Use a module only through its index.ts.',
+const insideModule = { group: ['**/modules/*/*'], message: 'Use a module only through its index.ts.' };
+const besideSystem = {
+  group: ['**/modules/*/*', '!**/modules/*/system'],
+  message: 'Use a module only through its index.ts, or its system.ts for work that nobody asks for.',
 };
 const pages = { group: ['@/app/*', 'next', 'next/*', 'react', 'react-dom'], message: 'Rules do not depend on pages.' };
 const outside = { group: ['../*'], message: 'Leave this folder only with an address that starts with @, so the borders are checked.' };
@@ -22,8 +23,9 @@ const rules = [
   ...typescript,
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },
   { files: ['src/app/**'], rules: refuse(insideModule, tables, links) },
-  { files: ['tools/**'], rules: refuse(insideModule) },
-  { files: ['src/modules/**', 'src/jobs/**'], rules: refuse(insideModule, pages, outside) },
+  { files: ['tools/**'], rules: refuse(besideSystem) },
+  { files: ['src/modules/**'], rules: refuse(insideModule, pages, outside) },
+  { files: ['src/jobs/**'], rules: refuse(besideSystem, pages, outside) },
   { files: ['src/platform/**'], rules: refuse(modules, pages, outside) },
   { files: ['src/ui/**'], rules: refuse(modules, { group: ['@/app/*', '@/platform/*'], message: 'The design system only draws.' }, links) },
   { files: ['src/ui/link.tsx'], rules: refuse(modules) },

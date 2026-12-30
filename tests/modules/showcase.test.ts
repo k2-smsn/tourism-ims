@@ -6,7 +6,8 @@ import { editService, publishService } from '@/modules/catalog';
 import { addDeparture, assignGuide, cancelDeparture, changeSeats, openDeparture } from '@/modules/departures';
 import { changeSetting } from '@/modules/settings';
 import * as showcaseModule from '@/modules/showcase';
-import { findShownTrip, readShowcase, renewShowcase } from '@/modules/showcase';
+import { findShownTrip, readShowcase } from '@/modules/showcase';
+import { renewShowcase } from '@/modules/showcase/system';
 import { closeDatabase } from '@/platform/database';
 import { storage } from '@/platform/storage';
 import { WRONG_VALUES } from '../support/attacks';
@@ -19,7 +20,7 @@ const priceOf = async (id: number) => (await findShownTrip(String(id)))?.price;
 afterEach(() => vi.restoreAllMocks());
 
 it('offers these functions and no other', () => {
-  expect(Object.keys(showcaseModule).sort()).toEqual(['findShownTrip', 'onOfferChanged', 'readShowcase', 'renewShowcase']);
+  expect(Object.keys(showcaseModule).sort()).toEqual(['findShownTrip', 'onOfferChanged', 'readShowcase']);
 });
 
 describe('the copy', () => {

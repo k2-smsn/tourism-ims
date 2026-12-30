@@ -1,7 +1,8 @@
 import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Actor, Role } from '@/modules/access';
-import { choosePassword, findActor, finishSignUp, inviteFirstAdministrator, inviteStaff, requestSignUp, signIn } from '@/modules/identity';
+import { choosePassword, findActor, finishSignUp, inviteStaff, requestSignUp, signIn } from '@/modules/identity';
+import { inviteFirstAdministrator } from '@/modules/identity/system';
 import { environment } from '@/platform/environment';
 
 export type ExamplePerson = Actor & { email: string };

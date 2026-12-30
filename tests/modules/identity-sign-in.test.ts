@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { findActor, findLink, forgetOldVisits, requestSignUp, signIn, signOut } from '@/modules/identity';
+import { findActor, findLink, requestSignUp, signIn, signOut } from '@/modules/identity';
+import { forgetOldVisits } from '@/modules/identity/system';
 import { networkOf } from '@/modules/identity/attempts';
 import { database } from '@/platform/database';
 import { WRONG_VALUES } from '../support/attacks';

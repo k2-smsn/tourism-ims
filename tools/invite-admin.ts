@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { inviteFirstAdministrator } from '@/modules/identity';
+import { inviteFirstAdministrator } from '@/modules/identity/system';
 import { closeDatabase } from '@/platform/database';
 
 // Makes the first administrator of an empty system and prints the invitation, because nobody can send it yet.

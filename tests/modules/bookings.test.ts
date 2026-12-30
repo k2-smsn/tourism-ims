@@ -5,9 +5,10 @@ import { balanceOf } from '@/modules/billing';
 import * as bookings from '@/modules/bookings';
 import {
   answerRequest, bookForCustomer, bookingsByIds, bookingsOfDepartures, bookTrip, cancelBooking, cancelOwnTrip, confirmBooking,
-  DAYS_KEPT, findBooking, findOwnTrip, forgetOldNotes, listBookings, listOwnTrips, moveBooking, releaseUnpaidBookings, requestChange,
+  DAYS_KEPT, findBooking, findOwnTrip, listBookings, listOwnTrips, moveBooking, requestChange,
   waitingRequests,
 } from '@/modules/bookings';
+import { forgetOldNotes, releaseUnpaidBookings } from '@/modules/bookings/system';
 import { editService, publishService } from '@/modules/catalog';
 import { cancelDeparture, completeDeparture } from '@/modules/departures';
 import { completeOrder, onBookingCancelled, skipTask } from '@/modules/orders';
@@ -129,9 +130,9 @@ attackActions(
     },
   },
   [
-    'bookingOfInvoice', 'bookingsByIds', 'bookingsMadeBetween', 'bookingsOfDepartures', 'comingBookings', 'createBooking', 'forgetOldNotes', 'lastDayToForget',
+    'bookingOfInvoice', 'bookingsByIds', 'bookingsMadeBetween', 'bookingsOfDepartures', 'comingBookings', 'createBooking', 'lastDayToForget',
     'lockBooking', 'ofTripOverBy',
-    'onDepartureCancelled', 'onInvoiceChanged', 'isActive', 'onOrderCompleted', 'releaseUnpaidBookings', 'requireActive', 'waitingRequests',
+    'onDepartureCancelled', 'onInvoiceChanged', 'isActive', 'onOrderCompleted', 'requireActive', 'waitingRequests',
   ],
 );
 

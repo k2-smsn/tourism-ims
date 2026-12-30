@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Client } from 'pg';
-import { renewShowcase } from '@/modules/showcase';
+import { renewShowcase } from '@/modules/showcase/system';
 import { closeDatabase } from '@/platform/database';
 import { environment } from '@/platform/environment';
 import { ageOfExamples, forgetNotes, noteStart, somebodySignedIn } from '@/platform/examples';

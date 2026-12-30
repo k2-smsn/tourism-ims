@@ -2,7 +2,7 @@ import type { Actor } from '@/modules/access';
 import { DAYS_KEPT, isActive, type BookingView } from '@/modules/bookings';
 import type { DocumentKind } from '@/modules/catalog';
 import { PASSPORT_MONTHS } from '@/modules/readiness';
-import { listTravelers, type TravelDocument, type TravelerView } from '@/modules/travelers';
+import { listTravelers, mayEnter, type TravelDocument, type TravelerView } from '@/modules/travelers';
 import { today } from '@/platform/clock';
 import { Refusal } from '@/platform/refusal';
 import { plural, showDate } from '@/platform/words';
@@ -36,7 +36,7 @@ export async function TravelersPanel({ actor, booking }: { actor: Actor; booking
   }
   const active = isActive(booking);
   const rights: Rights = {
-    enters: active && booking.startsOn > today() && (own || !booking.customer.online),
+    enters: mayEnter(actor, booking),
     checks: active && actor.permissions.has('travelers.check'),
   };
   const needed = booking.service.documents;

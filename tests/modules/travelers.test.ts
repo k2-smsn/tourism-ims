@@ -2,12 +2,12 @@ import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
-import { bookTrip, cancelBooking, DAYS_KEPT } from '@/modules/bookings';
+import { bookingsByIds, bookTrip, cancelBooking, DAYS_KEPT } from '@/modules/bookings';
 import { removeForgottenFiles } from '@/modules/files/system';
 import { assignOrder } from '@/modules/orders';
 import * as travelers from '@/modules/travelers';
 import {
-  addTraveler, checkDocument, editTraveler, listGroup, listTravelers, openDocument, removeTraveler, sendDocument, travelersOfBookings,
+  addTraveler, checkDocument, editTraveler, listGroup, listTravelers, mayEnter, openDocument, removeTraveler, sendDocument, travelersOfBookings,
 } from '@/modules/travelers';
 import { forgetOldDetails } from '@/modules/travelers/system';
 import { database } from '@/platform/database';
@@ -107,7 +107,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['travelersOfBookings'],
+  ['mayEnter', 'travelersOfBookings'],
 );
 
 describe('travelers', () => {
@@ -324,6 +324,25 @@ describe('a document', () => {
     const { bookingId } = await sent(customer);
     expect(JSON.stringify(await listTravelers(customer, bookingId))).not.toMatch(/fileKey|\.png/);
   });
+});
+
+it('a page offers to enter details exactly when it works', async () => {
+  const customer = await addPerson('customer');
+  const member = await staff();
+  const [online, walkIn] = [await tripOf(customer), await tripOf(member)];
+  const cancelled = await tripOf(customer);
+  await cancelBooking(member, { bookingId: cancelled, by: 'customer', reason: 'Plans' });
+  const answers = async (actor: TestPerson, bookingId: number) => {
+    const trip = (await bookingsByIds(database(), [bookingId])).get(bookingId);
+    if (!trip) throw new Error('The trip is missing.');
+    const { refusal } = await outcomeOf(() => addTraveler(actor, { ...details, bookingId }));
+    return [mayEnter(actor, trip), refusal === null];
+  };
+  expect(await answers(customer, online)).toEqual([true, true]);
+  expect(await answers(member, walkIn)).toEqual([true, true]);
+  expect(await answers(member, online)).toEqual([false, false]);
+  expect(await answers(customer, cancelled)).toEqual([false, false]);
+  expect(await daysLater(60, () => answers(customer, online))).toEqual([false, false]);
 });
 
 describe('the details of a trip that is over', () => {

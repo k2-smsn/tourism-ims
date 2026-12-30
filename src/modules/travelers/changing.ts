@@ -15,16 +15,30 @@ import { documents, travelers, type Traveler } from './tables';
 const OLDEST = 120 * 366;
 const LONGEST_PASSPORT = 11 * 366;
 
-// Holds the trip and makes sure that this person may enter details for it now. Customers enter their own. Staff do it
-// only for a customer who cannot do it online.
-async function lockTrip(tx: Change, actor: Actor, bookingId: number): Promise<BookingView> {
-  const trip = await tripFor(tx, actor, bookingId);
+// Customers enter their own details, until the trip starts. Staff do it only for a customer who cannot do it online.
+function requireEntering(actor: Actor, trip: BookingView): void {
   if (!actor.permissions.has('trips.own') && trip.customer.online) {
     throw new Refusal('This customer has an account and enters the details there.');
   }
-  const booking = await lockBooking(tx, bookingId);
-  requireActive(booking);
-  if (booking.startsOn <= today()) throw new Refusal('This trip has already started.');
+  requireActive(trip);
+  if (trip.startsOn <= today()) throw new Refusal('This trip has already started.');
+}
+
+// Says whether a page should offer it to somebody who sees the travelers of this trip.
+export function mayEnter(actor: Actor, trip: BookingView): boolean {
+  try {
+    requireEntering(actor, trip);
+    return true;
+  } catch (error) {
+    if (error instanceof Refusal) return false;
+    throw error;
+  }
+}
+
+// Holds the trip and makes sure that this person may enter details for it now.
+async function lockTrip(tx: Change, actor: Actor, bookingId: number): Promise<BookingView> {
+  const trip = { ...(await tripFor(tx, actor, bookingId)), ...(await lockBooking(tx, bookingId)) };
+  requireEntering(actor, trip);
   return trip;
 }
 

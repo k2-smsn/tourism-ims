@@ -14,7 +14,7 @@ import { stateOf } from './reading';
 import { quotations, type Quotation } from './tables';
 
 const MOST_WAITING = 5;
-const VALID_HOURS = 7 * 24;
+export const DAYS_VALID = 7;
 const LONGEST_TRIP = 60;
 
 const nameOf = async (tx: Change, quotation: Pick<Quotation, 'id' | 'serviceId'>) =>
@@ -84,7 +84,7 @@ export async function sendQuotation(actor: Actor, input: { quotationId: unknown;
   await change(async (tx) => {
     const quotation = await lockQuotation(tx, id);
     if (quotation.startsOn <= today()) throw new Refusal('The first day of this trip has passed. The customer has to ask again.');
-    await tx.update(quotations).set({ status: 'sent', plan, amount, validUntil: hoursFromNow(VALID_HOURS) }).where(eq(quotations.id, id));
+    await tx.update(quotations).set({ status: 'sent', plan, amount, validUntil: hoursFromNow(DAYS_VALID * 24) }).where(eq(quotations.id, id));
     record(tx, actor, {
       action: 'Send quotation',
       subject: 'Quotations',

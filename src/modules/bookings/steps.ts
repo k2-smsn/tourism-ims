@@ -116,10 +116,14 @@ export async function confirm(tx: Change, who: Person, booking: Booking, reason:
   await announce(tx, who, 'booking confirmed', { bookingId: booking.id });
 }
 
+// How many days before travel a customer still gets all of the money back, and half of it.
+export const FULL_REFUND_DAYS = 30;
+export const HALF_REFUND_DAYS = 15;
+
 // How much goes back when a customer cancels, in percent of what was paid.
 export function refundShare(startsOn: Day): number {
   const days = daysBetween(today(), startsOn);
-  return days >= 30 ? 100 : days >= 15 ? 50 : 0;
+  return days >= FULL_REFUND_DAYS ? 100 : days >= HALF_REFUND_DAYS ? 50 : 0;
 }
 
 export async function cancel(tx: Change, who: Person, booking: Booking, input: { refundPercent: number; reason: string }): Promise<void> {

@@ -71,7 +71,7 @@ describe('each check', () => {
     const details = { ...traveler, passportNumber: 'P1234567', passportExpiresOn: comingDay(200) };
     await addTraveler(customer, { ...details, bookingId });
     expect(await checkOf(trip, 'travelers')).toMatchObject({ done: true });
-    expect(await checkOf(trip, 'documents')).toMatchObject({ acts: 'customer', text: 'The passport of Lia Santos has to last six months after the trip' });
+    expect(await checkOf(trip, 'documents')).toMatchObject({ acts: 'customer', text: 'The passport of Lia Santos has to last 6 months after the trip' });
     const travelerId = (await listTravelers(customer, bookingId))[0]?.id;
     await editTraveler(customer, { ...details, travelerId, passportExpiresOn: lasting });
     expect(await checkOf(trip, 'documents')).toMatchObject({ text: 'The passport of Lia Santos is missing' });

@@ -5,6 +5,7 @@ import { customersByIds } from '@/modules/customers';
 import { departuresByIds } from '@/modules/departures';
 import type { Events } from '@/modules/events';
 import { ordersOfBookings } from '@/modules/orders';
+import { DAYS_VALID } from '@/modules/quotations';
 import type { Change } from '@/platform/database';
 import { showMoney } from '@/platform/money';
 import { showDate, showDates, showHour } from '@/platform/words';
@@ -104,7 +105,7 @@ const writers = {
       path: `/my-trips/quotations/${quotationId}`,
       ...(amount === null
         ? { title: `No price for ${service.name}`, text: reason ?? '' }
-        : { title: `Your price is ready: ${service.name}`, text: `The trip costs ${showMoney(amount)}. The price is valid for seven days.` }),
+        : { title: `Your price is ready: ${service.name}`, text: `The trip costs ${showMoney(amount)}. The price is valid for ${DAYS_VALID} days.` }),
     });
   },
   'appointment changed': async (tx, who, { customerId, staffId, day, hour, change, reason }) => {

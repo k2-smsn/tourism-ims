@@ -6,6 +6,7 @@ import { environment } from '@/platform/environment';
 import { readEmail, readPersonName } from '@/platform/input';
 import { sendMail, type Mail } from '@/platform/mail';
 import { Refusal } from '@/platform/refusal';
+import { plural } from '@/platform/words';
 import { hasSeal } from '@/platform/seal';
 import { countAttempt, forgetPasswordAttempts } from './attempts';
 import { hashOf, newCode } from './codes';
@@ -16,7 +17,8 @@ import { accountLinks, accounts } from './tables';
 type Account = typeof accounts.$inferSelect;
 type Link = typeof accountLinks.$inferSelect;
 
-const HOURS = { sign_up: 24, reset: 1, invitation: 72 } as const;
+export const INVITATION_DAYS = 3;
+const HOURS = { sign_up: 24, reset: 1, invitation: INVITATION_DAYS * 24 } as const;
 const expired = 'This link has expired or was already used. Please ask for a new one.';
 
 // ASKING FOR A LINK
@@ -50,12 +52,12 @@ export async function savePasswordLink(tx: Change, account: Account): Promise<Ma
     ? {
         to: account.email,
         subject: 'Your Islaya staff account',
-        text: `An account was made for you at Islaya. Choose your password to start using it:\n\n${link}\n\nThe link works once, for three days.`,
+        text: `An account was made for you at Islaya. Choose your password to start using it:\n\n${link}\n\nThe link works once, for ${INVITATION_DAYS} days.`,
       }
     : {
         to: account.email,
         subject: 'Choose a new Islaya password',
-        text: `Open this link to choose a new password:\n\n${link}\n\nThe link works once, for one hour. If this was not you, ignore this email and your password stays the same.`,
+        text: `Open this link to choose a new password:\n\n${link}\n\nThe link works once, for ${plural(HOURS.reset, 'hour')}. If this was not you, ignore this email and your password stays the same.`,
       };
 }
 
@@ -95,7 +97,7 @@ export async function requestSignUp(visitor: Visitor, input: { email: unknown })
       return {
         to: email,
         subject: 'Finish your Islaya account',
-        text: `Open this link to finish your account:\n\n${environment.siteUrl}/sign-up/finish?link=${code}\n\nThe link works once, for 24 hours. If this was not you, ignore this email and no account is made.`,
+        text: `Open this link to finish your account:\n\n${environment.siteUrl}/sign-up/finish?link=${code}\n\nThe link works once, for ${plural(HOURS.sign_up, 'hour')}. If this was not you, ignore this email and no account is made.`,
       };
     });
     // The same for a known and an unknown email, because both get one.

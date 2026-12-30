@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { findOwnInvoice } from '@/modules/billing';
-import { findOwnTrip, isActive, type BookingView, type ChangeRequest } from '@/modules/bookings';
+import { findOwnTrip, FULL_REFUND_DAYS, HALF_REFUND_DAYS, isActive, type BookingView, type ChangeRequest } from '@/modules/bookings';
 import { proofsOfInvoice } from '@/modules/payment-proofs';
 import { readinessOf } from '@/modules/readiness';
 import { showMoney } from '@/platform/money';
@@ -117,7 +117,7 @@ function Changes({ booking, waiting }: { booking: BookingView; waiting: boolean 
   const { paid } = booking.balance;
   if (waiting) return null;
   return (
-    <Panel title="Change of plans?" note="Until 30 days before travel you get everything back, and until 15 days half. After that nothing goes back.">
+    <Panel title="Change of plans?" note={`Until ${FULL_REFUND_DAYS} days before travel you get everything back, and until ${HALF_REFUND_DAYS} days half. After that nothing goes back.`}>
       <div className="flex flex-wrap gap-3 p-5">
         <Sheet open="Move the trip" look="quiet" size="small" title="Move the trip" intro="The office checks the seats and answers. Moving can cost a fee." action={requestChangeAction} submit="Send request">
           {hidden}

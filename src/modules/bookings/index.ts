@@ -6,5 +6,5 @@ export {
   bookingOfInvoice, bookingsByIds, bookingsMadeBetween, bookingsOfDepartures, comingBookings, findBooking, findOwnTrip,
   listBookings, listOwnTrips, ofTripOverBy, waitingRequests, type BookingView,
 } from './reading';
-export { createBooking, lockBooking, requireActive } from './steps';
+export { createBooking, FULL_REFUND_DAYS, HALF_REFUND_DAYS, lockBooking, requireActive } from './steps';
 export { BOOKING_STATUSES, isActive, type Booking, type BookingStatus, type ChangeRequest } from './tables';

@@ -8,7 +8,7 @@ import { database, type Queries } from '@/platform/database';
 import { pageOf, type Pages } from '@/platform/lists';
 import { judge, type Readiness, type ReadinessState } from './judge';
 
-export type { Check, CheckName, Readiness, ReadinessState } from './judge';
+export { PASSPORT_MONTHS, type Check, type CheckName, type Readiness, type ReadinessState } from './judge';
 
 // Answers whether a trip can leave, and who has to act when it cannot. This module only reads.
 

@@ -38,7 +38,7 @@ export interface TripFacts {
 const DETAILS_BEFORE = 14;
 const PEOPLE_BEFORE = 10;
 const RISK_DAYS = 7;
-const PASSPORT_MONTHS = 6;
+export const PASSPORT_MONTHS = 6;
 
 type Finding = Omit<Check, 'name' | 'late'>;
 const done = (text: string): Finding => ({ done: true, text, acts: null, dueOn: null });
@@ -75,7 +75,7 @@ function checkDocuments({ booking, travelers }: TripFacts): Finding {
       return open('customer', `The passport number of ${traveler.name} is missing`, dueOn);
     }
     if (traveler.passportExpiresOn !== null && traveler.passportExpiresOn < validUntil) {
-      return open('customer', `The passport of ${traveler.name} has to last six months after the trip`, dueOn);
+      return open('customer', `The passport of ${traveler.name} has to last ${PASSPORT_MONTHS} months after the trip`, dueOn);
     }
     for (const kind of needed) {
       const status = traveler.documents.find((document) => document.kind === kind)?.status;

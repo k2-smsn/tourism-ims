@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Link } from '@/ui/link';
 import type { Actor } from '@/modules/access';
-import { findQuotation, listQuotations, type QuotationView } from '@/modules/quotations';
+import { DAYS_VALID, findQuotation, listQuotations, type QuotationView } from '@/modules/quotations';
 import { showMoney } from '@/platform/money';
 import { plural, showShortDate } from '@/platform/words';
 import { Field, TextArea } from '@/ui/field';
@@ -112,7 +112,7 @@ function QuotationDetail({ actor, quotation }: { actor: Actor; quotation: Quotat
       </div>
       {manages && (
         <div className="flex flex-wrap gap-3">
-          <Sheet open={amount === null ? 'Send a price' : 'Send again'} size="small" title="Plan and price" intro="The customer sees both. The price stays good for seven days." action={sendQuotationAction} submit="Send to the customer">
+          <Sheet open={amount === null ? 'Send a price' : 'Send again'} size="small" title="Plan and price" intro={`The customer sees both. The price stays good for ${DAYS_VALID} days.`} action={sendQuotationAction} submit="Send to the customer">
             {hidden}
             <Field name="amount" label={`Price for all ${plural(quotation.people, 'person', 'people')}, in pesos`} inputMode="decimal" defaultValue={amount === null ? '' : (amount / 100).toFixed(2)} required />
             <TextArea name="plan" label="The plan" hint="What is included, day by day." defaultValue={plan ?? ''} required maxLength={4000} rows={8} />

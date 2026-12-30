@@ -12,7 +12,7 @@ const limits = {
 } as const;
 
 const refusals = {
-  password: 'Too many attempts. Try again in 15 minutes, or choose a new password.',
+  password: `Too many attempts. Try again in ${limits.password.minutes} minutes, or choose a new password.`,
   link: 'Too many emails were asked for. Try again tomorrow, or contact the office.',
 };
 

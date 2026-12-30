@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { roleNames, ROLES, STAFF_ROLES, type Actor } from '@/modules/access';
-import { findAccount, listAccounts, type AccountStatus, type AccountView } from '@/modules/identity';
+import { findAccount, INVITATION_DAYS, listAccounts, type AccountStatus, type AccountView } from '@/modules/identity';
 import { plural, showDay, showMoment } from '@/platform/words';
 import { Field, SelectField } from '@/ui/field';
 import { Empty, Facts, LineLink, Lines, Panel } from '@/ui/panel';
@@ -40,7 +40,7 @@ export default async function AccountsPage({ searchParams }: PageProps<'/staff/a
       <PageTitle
         intro="Staff join by invitation and choose their own password."
         action={
-          <Sheet open="Invite staff" title="Invite staff" intro="They get an email with a link that works for three days." action={inviteStaffAction} submit="Send the invitation">
+          <Sheet open="Invite staff" title="Invite staff" intro={`They get an email with a link that works for ${INVITATION_DAYS} days.`} action={inviteStaffAction} submit="Send the invitation">
             <Field name="name" label="Name" autoComplete="off" required maxLength={80} />
             <Field name="email" label="Work email" type="email" autoComplete="off" required maxLength={150} />
             <SelectField name="role" label="Role" options={staffOptions} choose="Choose a role" required />

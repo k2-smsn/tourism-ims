@@ -3,7 +3,7 @@ export {
   type AccountStatus, type AccountView,
 } from './administration';
 export { rememberBrowser } from './browsers';
-export { choosePassword, findLink, finishSignUp, requestPasswordLink, requestSignUp } from './links';
+export { choosePassword, findLink, finishSignUp, INVITATION_DAYS, requestPasswordLink, requestSignUp } from './links';
 export { changePassword, readOwnAccount, renameAccount } from './own-account';
 export { findActor, signIn, signOut, type Visitor } from './sessions';
 export { accountNames, closedAccounts, lockStaffMember, staffMembers, type StaffMember } from './staff';

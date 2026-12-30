@@ -1,6 +1,7 @@
 import type { Actor } from '@/modules/access';
 import { DAYS_KEPT, isActive, type BookingView } from '@/modules/bookings';
 import type { DocumentKind } from '@/modules/catalog';
+import { PASSPORT_MONTHS } from '@/modules/readiness';
 import { listTravelers, type TravelDocument, type TravelerView } from '@/modules/travelers';
 import { today } from '@/platform/clock';
 import { Refusal } from '@/platform/refusal';
@@ -76,7 +77,7 @@ function TravelerFields({ traveler, needed }: { traveler?: TravelerView; needed:
       {needed.includes('passport') && (
         <>
           <Field name="passportNumber" label="Passport number" autoComplete="off" defaultValue={traveler?.passportNumber ?? ''} required maxLength={12} />
-          <Field name="passportExpiresOn" label="Last day of the passport" type="date" min={today()} hint="It has to last six months after the trip." defaultValue={traveler?.passportExpiresOn ?? ''} required />
+          <Field name="passportExpiresOn" label="Last day of the passport" type="date" min={today()} hint={`It has to last ${PASSPORT_MONTHS} months after the trip.`} defaultValue={traveler?.passportExpiresOn ?? ''} required />
         </>
       )}
       <Field name="emergencyContact" label="Who do we call in an emergency?" hint="A name and a phone number." autoComplete="off" defaultValue={traveler?.emergencyContact ?? ''} required maxLength={150} />

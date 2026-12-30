@@ -96,6 +96,7 @@ else is **Needs work**.
   days after the last day of the trip, or 30 days after it was cancelled. Names and payment proofs stay.
 - What people wrote themselves is deleted at the same time: the note of a booking, the reason for a change, and the wishes
   for a quotation. The wishes of a declined quotation are deleted 30 days after the answer.
+- The records of the office stay: the topic of a visit and why it was cancelled, the reason for a leave, and every message.
 - An ID or passport opens only for the customer and the travel staff who work on the trip. A guide sees the names, special
   needs and emergency contacts of the own group. A payment proof opens for the customer, accounting and the manager. Travel
   staff open it only for a customer who cannot send it online.

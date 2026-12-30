@@ -2,10 +2,10 @@ import { readdir } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { balanceOf } from '@/modules/billing';
+import { LARGEST_FILE, openFile } from '@/modules/files';
 import * as proofs from '@/modules/payment-proofs';
 import { checkProof, listProofs, openProof, proofsOfInvoice, sendProof } from '@/modules/payment-proofs';
 import { database } from '@/platform/database';
-import { LARGEST_FILE, openFile } from '@/platform/files';
 import { attackActions, fitsText } from '../support/attacks';
 import { accountant, addBooking, addWalkIn, PHOTO, sendPayment, statusOf, type TestTrip } from '../support/shop';
 import { addPerson, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
@@ -42,7 +42,7 @@ attackActions(
       run: sendProof,
       who: ['customer', 'travel_staff'],
       good: async (actor) => ({ ...details(), invoiceId: (await tripOf(actor as TestPerson)).invoiceId }),
-      changes: ['payment_proofs', 'payments'],
+      changes: ['files', 'payment_proofs', 'payments'],
       accepts: { reference: fitsText(60), amount: (value) => value === '1.5' },
     },
     checkProof: {
@@ -54,7 +54,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['filesOfProofs', 'waitingProofs'],
+  ['waitingProofs'],
 );
 
 describe('sending a payment', () => {

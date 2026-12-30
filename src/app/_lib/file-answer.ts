@@ -1,9 +1,8 @@
 import 'server-only';
-import type { StoredFile } from '@/platform/files';
 import { Refusal } from '@/platform/refusal';
 
 // Sends a private file. It is shown and never run, and no browser or network keeps a copy.
-export async function fileAnswer(open: () => Promise<StoredFile>): Promise<Response> {
+export async function fileAnswer(open: () => Promise<{ type: string; bytes: Uint8Array<ArrayBuffer> }>): Promise<Response> {
   try {
     const { type, bytes } = await open();
     return new Response(bytes, {

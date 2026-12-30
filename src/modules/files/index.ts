@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { Refusal } from './refusal';
-import { storage } from './storage';
+import { eq } from 'drizzle-orm';
+import { clock } from '@/platform/clock';
+import { change, database, type Change, type Duplicates } from '@/platform/database';
+import { Refusal } from '@/platform/refusal';
+import { storage } from '@/platform/storage';
+import { removeUnused } from './removing';
+import { files } from './tables';
 
-// Private files, such as a photo of an ID. A file is opened only through the module that owns it.
+// PRIVATE FILES
+// Such as a photo of an ID. Every file has a row here before its bytes are saved, and records point to that row. So the
+// database knows each file, refuses to forget one that a record still needs, and no file is left behind that nobody knows
+// about. A file is opened only through the module that owns the record.
 
 export const LARGEST_FILE = 4 * 1024 * 1024;
 
@@ -35,27 +43,28 @@ export function readUpload(value: unknown, field: string): Upload {
   return { bytes: value, extension: kind.extension };
 }
 
-// Stores the file, runs the work that remembers its key, and removes the file again when that work fails. The person hears
-// why the work failed, also when the file stays. A job deletes files that no record points to.
-export async function withStoredFile<Result>(upload: Upload, work: (key: string) => Promise<Result>): Promise<Result> {
+// Saves the file and then runs the change that makes a record of it. Both stay, or neither does. The person hears why the
+// change failed, also when the file could not be deleted again. A job does that later.
+export async function storeFile(upload: Upload, work: (tx: Change, fileKey: string) => Promise<void>, duplicates?: Duplicates): Promise<void> {
   const key = `${randomUUID()}.${upload.extension}`;
-  await storage.save(key, upload.bytes);
+  await database().insert(files).values({ key, unusedSince: clock.now() });
   try {
-    return await work(key);
+    await storage.save(key, upload.bytes);
+    await change(async (tx) => {
+      await tx.update(files).set({ unusedSince: null }).where(eq(files.key, key));
+      await work(tx, key);
+    }, duplicates);
   } catch (error) {
-    await removeFile(key).catch((problem) => console.error('An upload without a record was not deleted.', problem));
+    await removeUnused(key).catch((problem) => console.error('An upload without a record was not deleted.', problem));
     throw error;
   }
 }
 
-export async function removeFile(key: string): Promise<void> {
-  await storage.remove(key);
-}
-
-// The keys of uploads that were saved before this moment. The random number at the beginning tells them from other files
-// in the same place, such as the copy that public pages read.
-export async function uploadsBefore(moment: Date): Promise<string[]> {
-  return (await storage.olderThan(moment)).filter((key) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\./.test(key));
+// Gives up a file together with its record. The bytes go when the change is saved, and a job tries again when they cannot
+// be deleted.
+export async function dropFile(tx: Change, key: string): Promise<void> {
+  await tx.update(files).set({ unusedSince: clock.now() }).where(eq(files.key, key));
+  tx.afterSaving(() => removeUnused(key));
 }
 
 export async function openFile(key: string): Promise<StoredFile> {

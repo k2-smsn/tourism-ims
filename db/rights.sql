@@ -10,7 +10,7 @@ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO islaya_app;
 REVOKE UPDATE ON audit_entries FROM islaya_app;
 
 -- Only what has to disappear can be deleted. Everything else is cancelled, closed or replaced, and stays.
-GRANT DELETE ON account_links, attempts, service_tasks, sessions, traveler_documents, travelers, withheld_permissions TO islaya_app;
+GRANT DELETE ON account_links, attempts, files, service_tasks, sessions, traveler_documents, travelers, withheld_permissions TO islaya_app;
 
 -- The app never changes tables, so it does not need the list of applied files.
 REVOKE ALL ON applied_changes FROM islaya_app;

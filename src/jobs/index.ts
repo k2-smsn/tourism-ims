@@ -1,10 +1,10 @@
 import { forgetOldNotes, releaseUnpaidBookings } from '@/modules/bookings/system';
+import { removeForgottenFiles } from '@/modules/files/system';
 import { forgetOldVisits } from '@/modules/identity/system';
 import { remindCustomers, sendWaitingMails } from '@/modules/notifications/system';
 import { forgetOldWishes } from '@/modules/quotations/system';
 import { renewShowcase } from '@/modules/showcase/system';
 import { forgetOldDetails } from '@/modules/travelers/system';
-import { removeForgottenFiles } from './forgotten-files';
 
 // WHAT RUNS BY THE CLOCK
 // Every job can run at any time and as often as wanted, so a missed or a doubled call does no harm.

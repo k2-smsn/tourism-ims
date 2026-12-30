@@ -4,9 +4,9 @@ import { record } from '@/modules/audit';
 import { announce } from '@/modules/events';
 import { lockBooking, requireActive, type BookingView } from '@/modules/bookings';
 import { DOCUMENTS } from '@/modules/catalog';
+import { dropFile, readUpload, storeFile } from '@/modules/files';
 import { addDays, today } from '@/platform/clock';
 import { change, type Change } from '@/platform/database';
-import { readUpload, removeFile, withStoredFile } from '@/platform/files';
 import { optional, readChoice, readDay, readId, readLines, readPersonName, readText } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
 import { tripFor } from './reading';
@@ -120,7 +120,7 @@ export async function removeTraveler(actor: Actor, input: { travelerId: unknown 
     const removed = await tx.delete(documents).where(eq(documents.travelerId, id)).returning();
     await tx.delete(travelers).where(eq(travelers.id, id));
     record(tx, actor, { action: 'Remove traveler', subject: 'Bookings', subjectId: trip.id, summary: `Booking ${trip.id}: ${traveler.name}` });
-    for (const { fileKey } of removed) tx.afterSaving(() => removeFile(fileKey));
+    for (const { fileKey } of removed) await dropFile(tx, fileKey);
   });
 }
 
@@ -129,24 +129,22 @@ export async function sendDocument(actor: Actor, input: { travelerId: unknown; k
   const travelerId = readId(input.travelerId, 'a traveler');
   const kind = readChoice(input.kind, DOCUMENTS, 'kind', 'document');
   const upload = readUpload(input.file, 'file');
-  await withStoredFile(upload, (fileKey) =>
-    change(async (tx) => {
-      const { trip, traveler } = await lockTraveler(tx, actor, travelerId);
-      if (!trip.service.documents.includes(kind)) throw new Refusal('This trip does not need this document.', 'kind');
-      const own = and(eq(documents.travelerId, travelerId), eq(documents.kind, kind));
-      const [before] = await tx.select().from(documents).where(own).for('update');
-      if (before?.status === 'verified') throw new Refusal('This document is already verified.');
-      await tx.delete(documents).where(own);
-      await tx.insert(documents).values({ travelerId, kind, fileKey });
-      record(tx, actor, {
-        action: 'Send travel document',
-        subject: 'Bookings',
-        subjectId: trip.id,
-        summary: `Booking ${trip.id}: the ${kind} of ${traveler.name}`,
-      });
-      if (before) tx.afterSaving(() => removeFile(before.fileKey));
-    }),
-  );
+  await storeFile(upload, async (tx, fileKey) => {
+    const { trip, traveler } = await lockTraveler(tx, actor, travelerId);
+    if (!trip.service.documents.includes(kind)) throw new Refusal('This trip does not need this document.', 'kind');
+    const own = and(eq(documents.travelerId, travelerId), eq(documents.kind, kind));
+    const [before] = await tx.select().from(documents).where(own).for('update');
+    if (before?.status === 'verified') throw new Refusal('This document is already verified.');
+    await tx.delete(documents).where(own);
+    await tx.insert(documents).values({ travelerId, kind, fileKey });
+    record(tx, actor, {
+      action: 'Send travel document',
+      subject: 'Bookings',
+      subjectId: trip.id,
+      summary: `Booking ${trip.id}: the ${kind} of ${traveler.name}`,
+    });
+    if (before) await dropFile(tx, before.fileKey);
+  });
 }
 
 export async function checkDocument(actor: Actor, input: { documentId: unknown; decision: unknown; reason: unknown }): Promise<void> {

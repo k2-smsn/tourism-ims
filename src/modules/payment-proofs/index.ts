@@ -5,8 +5,8 @@ import { record } from '@/modules/audit';
 import { dropPayment, expectPayment, lockInvoice, settle } from '@/modules/billing';
 import { customersByIds } from '@/modules/customers';
 import { announce } from '@/modules/events';
+import { openFile, readUpload, storeFile, type StoredFile } from '@/modules/files';
 import { change, database, type Queries } from '@/platform/database';
-import { openFile, readUpload, withStoredFile, type StoredFile } from '@/platform/files';
 import { optional, readChoice, readId, readMoney, readText } from '@/platform/input';
 import { pageOf, type Pages } from '@/platform/lists';
 import { showMoney } from '@/platform/money';
@@ -57,11 +57,6 @@ export async function waitingProofs(from: Queries): Promise<number> {
   return from.$count(proofs, eq(proofs.status, 'pending'));
 }
 
-// The key of every file that a proof points to.
-export async function filesOfProofs(from: Queries): Promise<string[]> {
-  return (await from.select({ fileKey: proofs.fileKey }).from(proofs)).map(({ fileKey }) => fileKey);
-}
-
 // A customer owns the proofs of their own invoices. Travel staff send one only for a customer who cannot do it online.
 async function belongsTo(from: Queries, actor: Actor, customerId: number): Promise<boolean> {
   const customer = (await customersByIds(from, [customerId])).get(customerId);
@@ -99,7 +94,7 @@ export async function sendProof(actor: Actor, input: { invoiceId: unknown; amoun
   const amount = readMoney(input.amount, 'amount', 'amount', 100, 100_000_000);
   const reference = readText(input.reference, 'reference', 'reference number', 60);
   const upload = readUpload(input.file, 'file');
-  await withStoredFile(upload, (fileKey) => change(async (tx) => {
+  await storeFile(upload, async (tx, fileKey) => {
     const invoice = await lockInvoice(tx, invoiceId);
     if (!(await belongsTo(tx, actor, invoice.customerId))) throw new Refusal('That invoice does not exist.');
     const [proof] = await tx
@@ -114,7 +109,7 @@ export async function sendProof(actor: Actor, input: { invoiceId: unknown; amoun
       subjectId: proof.id,
       summary: `${invoice.title}: ${showMoney(amount)}, reference ${reference}`,
     });
-  }, { payment_proofs_once: ['A payment with this reference number was already sent.', 'reference'] }));
+  }, { payment_proofs_once: ['A payment with this reference number was already sent.', 'reference'] });
 }
 
 export async function checkProof(actor: Actor, input: { proofId: unknown; decision: unknown; reason: unknown }): Promise<void> {

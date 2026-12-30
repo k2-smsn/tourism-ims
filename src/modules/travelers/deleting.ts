@@ -1,8 +1,8 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { record, theSystem } from '@/modules/audit';
 import { DAYS_KEPT, lastDayToForget, lockBooking, ofTripOverBy } from '@/modules/bookings';
+import { dropFile } from '@/modules/files';
 import { change, database, type Queries } from '@/platform/database';
-import { removeFile } from '@/platform/files';
 import { oneByOne } from '@/platform/one-by-one';
 import { plural } from '@/platform/words';
 import { documents, travelers } from './tables';
@@ -15,20 +15,15 @@ const oldTrips = (from: Queries, bookingId?: number) =>
     .where(and(isNotNull(travelers.birthdate), ofTripOverBy(from, travelers.bookingId, lastDayToForget()), bookingId ? eq(travelers.bookingId, bookingId) : undefined))
     .groupBy(travelers.bookingId);
 
-// Deletes the details and documents of one trip. Only the names stay. The files go first. When one of them cannot be deleted,
-// its record stays and the next run tries again, so no file is left behind that nobody knows about.
+// Deletes the details and documents of one trip. Only the names stay.
 async function forgetDetailsOf(bookingId: number): Promise<number> {
   return change(async (tx) => {
     await lockBooking(tx, bookingId);
     // The trip may have been moved to a later day in the meantime.
     if ((await oldTrips(tx, bookingId)).length === 0) return 0;
-    const old = await tx
-      .select({ id: documents.id, fileKey: documents.fileKey })
-      .from(documents)
-      .innerJoin(travelers, eq(travelers.id, documents.travelerId))
-      .where(eq(travelers.bookingId, bookingId));
-    for (const { fileKey } of old) await removeFile(fileKey);
-    await tx.delete(documents).where(inArray(documents.id, old.map(({ id }) => id)));
+    const ofTrip = tx.select({ id: travelers.id }).from(travelers).where(eq(travelers.bookingId, bookingId));
+    const old = await tx.delete(documents).where(inArray(documents.travelerId, ofTrip)).returning();
+    for (const { fileKey } of old) await dropFile(tx, fileKey);
     const cleared = await tx
       .update(travelers)
       .set({ birthdate: null, passportNumber: null, passportExpiresOn: null, needs: null, emergencyContact: null })

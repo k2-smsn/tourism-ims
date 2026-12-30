@@ -9,7 +9,7 @@ const besideSystem = {
 const pages = { group: ['@/app/*', 'next', 'next/*', 'react', 'react-dom'], message: 'Rules do not depend on pages.' };
 const outside = { group: ['../*'], message: 'Leave this folder only with an address that starts with @, so the borders are checked.' };
 const tables = {
-  group: ['@/platform/database', '@/modules/audit', '@/modules/events'],
+  group: ['@/platform/database', '@/modules/audit', '@/modules/events', '@/modules/files'],
   message: 'A page asks a module. Without a database, it cannot call the functions that modules keep for each other.',
 };
 const links = { group: ['next/link'], message: 'Use the link of @/ui/link, which does not fetch every page ahead.' };

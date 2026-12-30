@@ -1,8 +1,9 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bookTrip, cancelBooking, DAYS_KEPT } from '@/modules/bookings';
+import { removeForgottenFiles } from '@/modules/files/system';
 import { assignOrder } from '@/modules/orders';
 import * as travelers from '@/modules/travelers';
 import {
@@ -12,7 +13,7 @@ import { forgetOldDetails } from '@/modules/travelers/system';
 import { database } from '@/platform/database';
 import { attackActions, fitsName, fitsText } from '../support/attacks';
 import { addBooking, addTour, addTrip, addWalkIn, comingDay, manager, pay, PHOTO, shownPrice } from '../support/shop';
-import { addPerson, daysLater, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
+import { addPerson, daysLater, failFor, one, outcomeOf, refusalOf, rows, whileChanging, type TestPerson } from '../support/world';
 
 let desk: Promise<TestPerson> | undefined;
 const staff = () => (desk ??= addPerson('travel_staff'));
@@ -90,13 +91,13 @@ attackActions(
       run: removeTraveler,
       who: both,
       good: async (actor) => ({ travelerId: (await sent(actor as TestPerson)).travelerId }),
-      changes: ['traveler_documents', 'travelers'],
+      changes: ['files', 'traveler_documents', 'travelers'],
     },
     sendDocument: {
       run: sendDocument,
       who: both,
       good: async (actor) => ({ travelerId: (await listed(actor as TestPerson)).travelerId, kind: 'passport', file: PHOTO }),
-      changes: ['traveler_documents'],
+      changes: ['files', 'traveler_documents'],
     },
     checkDocument: {
       run: checkDocument,
@@ -106,7 +107,7 @@ attackActions(
       accepts: { reason: fitsText(300) },
     },
   },
-  ['filesOfTravelers', 'travelersOfBookings'],
+  ['travelersOfBookings'],
 );
 
 describe('travelers', () => {
@@ -341,7 +342,7 @@ describe('the details of a trip that is over', () => {
     const early = await daysLater(last + DAYS_KEPT - 1, () => outcomeOf(forgetOldDetails));
     expect([early.result, early.changed]).toEqual([0, []]);
     const { result, changed } = await daysLater(last + DAYS_KEPT, () => outcomeOf(forgetOldDetails));
-    expect([result, changed]).toEqual([1, ['audit_entries', 'audit_tip', 'traveler_documents', 'travelers']]);
+    expect([result, changed]).toEqual([1, ['audit_entries', 'audit_tip', 'files', 'traveler_documents', 'travelers']]);
     expect(await files()).toBe(before - 1);
     expect(await refusalOf(() => openDocument(customer, documentId))).toMatch(/does not exist/);
     expect((await listTravelers(customer, bookingId))[0]).toMatchObject({
@@ -428,21 +429,38 @@ describe('the details of a trip that is over', () => {
     expect(await entries()).toBe(before);
   });
 
-  it('are tried again when one cannot be deleted, and do not hold up the others', async () => {
+  it('are tried again when one trip fails, and do not hold up the others', async () => {
     await clear();
     const [stuck, other] = [await sent(await addPerson('customer')), await sent(await addPerson('customer'))];
-    const { file_key: key } = await one<{ file_key: string }>(sql`SELECT file_key FROM traveler_documents WHERE id = ${stuck.documentId}`);
+    const before = await files();
+    await daysLater(500, async () => {
+      await failFor('travelers', 'UPDATE', sql`OLD.booking_id = ${sql.raw(String(stuck.bookingId))}`, async () => {
+        await expect(forgetOldDetails()).rejects.toThrow('The details of 1 trip could not be deleted.');
+      });
+      // Nothing of the failed trip is gone, also not its file.
+      expect([await documentsOf(stuck.bookingId), await documentsOf(other.bookingId), await files()]).toEqual([1, 0, before - 1]);
+      expect((await openDocument(await staff(), stuck.documentId)).bytes).toEqual(PHOTO);
+      expect(await forgetOldDetails()).toBe(1);
+      expect([await documentsOf(stuck.bookingId), await files()]).toEqual([0, before - 2]);
+    });
+  });
+
+  it('are deleted also while the storage is down, and the file follows', async () => {
+    await clear();
+    const { bookingId, documentId } = await sent(await addPerson('customer'));
+    const { file_key: key } = await one<{ file_key: string }>(sql`SELECT file_key FROM traveler_documents WHERE id = ${documentId}`);
     // A folder in the place of the file cannot be deleted like a file.
     const place = join(process.env.FILE_FOLDER ?? '', key);
     await rm(place);
     await mkdir(place);
-    await daysLater(500, async () => {
-      await expect(forgetOldDetails()).rejects.toThrow('The details of 1 trip could not be deleted.');
-      expect([await documentsOf(stuck.bookingId), await documentsOf(other.bookingId)]).toEqual([1, 0]);
-      await rm(place, { recursive: true });
-      expect(await forgetOldDetails()).toBe(1);
-      expect(await documentsOf(stuck.bookingId)).toBe(0);
-    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await daysLater(500, forgetOldDetails)).toBe(1);
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
+    expect(await documentsOf(bookingId)).toBe(0);
+    await expect(daysLater(501, removeForgottenFiles)).rejects.toThrow('1 forgotten file could not be deleted.');
+    await rm(place, { recursive: true });
+    expect(await daysLater(501, removeForgottenFiles)).toBe(1);
   });
 });
 

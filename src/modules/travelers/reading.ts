@@ -3,9 +3,9 @@ import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { bookingsByIds, bookingsOfDepartures, type BookingView } from '@/modules/bookings';
 import { departureIdsOfGuide } from '@/modules/departures';
+import { openFile, type StoredFile } from '@/modules/files';
 import { ordersOfBookings } from '@/modules/orders';
 import { change, database, type Queries } from '@/platform/database';
-import { openFile, type StoredFile } from '@/platform/files';
 import { readId } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
 import { documents, travelers, type TravelDocument, type Traveler } from './tables';
@@ -83,11 +83,6 @@ export async function listGroup(actor: Actor, departureId: unknown): Promise<Gro
 }
 
 // WHAT OTHER MODULES MAY ASK
-
-// The key of every file that a document points to.
-export async function filesOfTravelers(from: Queries): Promise<string[]> {
-  return (await from.select({ fileKey: documents.fileKey }).from(documents)).map(({ fileKey }) => fileKey);
-}
 
 export async function travelersOfBookings(from: Queries, bookingIds: number[]): Promise<Map<number, TravelerView[]>> {
   if (bookingIds.length === 0) return new Map();

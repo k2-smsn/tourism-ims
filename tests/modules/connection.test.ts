@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 import { eq, sql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
-import { answersWithin, change, closeDatabase, database, isDuplicate } from '@/platform/database';
+import { answersWithin, change, closeDatabase, database, type Duplicates } from '@/platform/database';
 import { startSleeper } from '../support/sleeper';
 import { rows } from '../support/world';
 
@@ -36,9 +36,21 @@ it('never repeats the values of a change that failed', async () => {
   expect(inspect(refused, { depth: 9 })).not.toMatch(/one@islaya|king|P7654321/);
   await change((tx) => tx.execute(add('two@islaya.example', 'manager')));
   const twice = await failing(add('two@islaya.example', 'manager'));
-  expect(isDuplicate(twice)).toBe(true);
+  expect(inspect(twice, { depth: 9 })).toMatch(/duplicate key/);
   expect(inspect(await failing(sql`SELECT ${'P7654321'}::int`), { depth: 9 })).not.toMatch(/P7654321/);
   expect(inspect(twice, { depth: 9 })).not.toMatch(/two@islaya/);
+});
+
+it('says what is there already only for the rule that was broken', async () => {
+  const twice = (table: string, duplicates: Duplicates) => change(async (tx) => {
+    for (const name of ['One', 'Two']) await tx.execute(sql`INSERT INTO ${sql.identifier(table)} (name, email) VALUES (${name}, 'twice@islaya.example')`);
+  }, duplicates);
+  const message: [string, string] = ['Somebody has this email.', 'email'];
+  await expect(twice('customers', { customers_email_key: message })).rejects.toMatchObject({ name: 'Refusal', message: message[0], field: message[1] });
+  // Any other rule is a fault of the system. A wrong message would send a person the wrong way.
+  for (const duplicates of [{}, { suppliers_one_name: message }] as Duplicates[]) {
+    await expect(twice('customers', duplicates)).rejects.toThrow(/customers_email_key/);
+  }
 });
 
 it('never repeats the values of a question that failed', async () => {

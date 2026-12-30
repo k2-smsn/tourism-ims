@@ -19,6 +19,8 @@ const kinds = [
   { name: 'refusal', find: /throw new Refusal\(/g, replace: 'void new Refusal(' },
   { name: 'permission', find: /^( *)require(?:Permission|OneOf)\(/gm, replace: '$1void (' },
   { name: 'lock', find: /\.for\('(?:no key )?update'[^)]*\)/g, replace: '' },
+  // The message for something that is there already, which is found by the name of a rule in the database.
+  { name: 'duplicate', find: /\b\w+_\w+(: \[(?:'[A-Z][^']*\.'|same\w+))/g, replace: 'no_such_rule$1' },
 ];
 
 interface Removal {

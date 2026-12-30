@@ -6,7 +6,7 @@ import { isAway } from '@/modules/employees';
 import { announce } from '@/modules/events';
 import { accountNames, lockStaffMember, staffMembers } from '@/modules/identity';
 import { addDays, today, type Day } from '@/platform/clock';
-import { change, database, isDuplicate, type Change, type Queries } from '@/platform/database';
+import { change, database, type Change, type Queries } from '@/platform/database';
 import { optional, readChoice, readComingDay, readId, readText, readWhole } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
 import { showDate } from '@/platform/words';
@@ -82,26 +82,21 @@ export async function addDeparture(actor: Actor, input: { serviceId: unknown; st
   const serviceId = readId(input.serviceId, 'a service');
   const startsOn = readComingDay(input.startsOn, 'startsOn', 'first day');
   const seats = readWhole(input.seats, 'seats', 'seats', 1, 200);
-  try {
-    return await change(async (tx) => {
-      const service = await serviceById(tx, serviceId);
-      if (service.kind !== 'scheduled') throw new Refusal('Only a scheduled tour has departures.', 'serviceId');
-      const endsOn = addDays(startsOn, service.days - 1);
-      const [departure] = await tx.insert(departures).values({ serviceId, startsOn, endsOn, seats }).returning();
-      if (!departure) throw new Error('The departure was not saved.');
-      record(tx, actor, {
-        action: 'Add departure',
-        subject: 'Departures',
-        subjectId: departure.id,
-        summary: `${service.name} on ${showDate(startsOn)} with ${seats} seats`,
-      });
-      await announce(tx, actor, 'offer changed', {});
-      return departure.id;
+  return change(async (tx) => {
+    const service = await serviceById(tx, serviceId);
+    if (service.kind !== 'scheduled') throw new Refusal('Only a scheduled tour has departures.', 'serviceId');
+    const endsOn = addDays(startsOn, service.days - 1);
+    const [departure] = await tx.insert(departures).values({ serviceId, startsOn, endsOn, seats }).returning();
+    if (!departure) throw new Error('The departure was not saved.');
+    record(tx, actor, {
+      action: 'Add departure',
+      subject: 'Departures',
+      subjectId: departure.id,
+      summary: `${service.name} on ${showDate(startsOn)} with ${seats} seats`,
     });
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('This tour already leaves on that day.', 'startsOn');
-    throw error;
-  }
+    await announce(tx, actor, 'offer changed', {});
+    return departure.id;
+  }, { departures_once_a_day: ['This tour already leaves on that day.', 'startsOn'] });
 }
 
 export async function changeSeats(actor: Actor, input: { departureId: unknown; seats: unknown }): Promise<void> {

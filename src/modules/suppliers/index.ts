@@ -2,7 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { bigint, boolean, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
-import { change, database, isDuplicate, type Queries } from '@/platform/database';
+import { change, database, type Duplicates, type Queries } from '@/platform/database';
 import { optional, readChoice, readEmail, readId, readLines, readPersonName, readPhone, readText } from '@/platform/input';
 import { containing, pageOf, type Pages } from '@/platform/lists';
 import { Refusal } from '@/platform/refusal';
@@ -84,48 +84,37 @@ const readDetails = (input: Details) => ({
   note: optional(input.note, (value) => readLines(value, 'note', 'note', 1000)),
 });
 
-async function withFreeName<Result>(work: () => Promise<Result>): Promise<Result> {
-  try {
-    return await work();
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('A supplier with this name exists already.', 'name');
-    throw error;
-  }
-}
+const sameName: Duplicates = { suppliers_one_name: ['A supplier with this name exists already.', 'name'] };
 
 export async function addSupplier(actor: Actor, input: Details): Promise<number> {
   requirePermission(actor, 'suppliers.manage');
   const details = readDetails(input);
-  return withFreeName(() =>
-    change(async (tx) => {
-      const [supplier] = await tx.insert(suppliers).values(details).returning();
-      if (!supplier) throw new Error('The supplier was not saved.');
-      record(tx, actor, { action: 'Add supplier', subject: 'Suppliers', subjectId: supplier.id, summary: supplier.name });
-      return supplier.id;
-    }),
-  );
+  return change(async (tx) => {
+    const [supplier] = await tx.insert(suppliers).values(details).returning();
+    if (!supplier) throw new Error('The supplier was not saved.');
+    record(tx, actor, { action: 'Add supplier', subject: 'Suppliers', subjectId: supplier.id, summary: supplier.name });
+    return supplier.id;
+  }, sameName);
 }
 
 export async function editSupplier(actor: Actor, input: Details & { supplierId: unknown }): Promise<void> {
   requirePermission(actor, 'suppliers.manage');
   const id = readId(input.supplierId, 'a supplier');
   const details = readDetails(input);
-  await withFreeName(() =>
-    change(async (tx) => {
-      const [before] = await tx.select().from(suppliers).where(eq(suppliers.id, id)).for('update');
-      if (!before) throw new Refusal('That supplier does not exist.');
-      await tx.update(suppliers).set(details).where(eq(suppliers.id, id));
-      const { name, kind, contact, phone, email, note } = before;
-      record(tx, actor, {
-        action: 'Edit supplier',
-        subject: 'Suppliers',
-        subjectId: id,
-        summary: details.name,
-        before: { name, kind, contact, phone, email, note },
-        after: details,
-      });
-    }),
-  );
+  await change(async (tx) => {
+    const [before] = await tx.select().from(suppliers).where(eq(suppliers.id, id)).for('update');
+    if (!before) throw new Refusal('That supplier does not exist.');
+    await tx.update(suppliers).set(details).where(eq(suppliers.id, id));
+    const { name, kind, contact, phone, email, note } = before;
+    record(tx, actor, {
+      action: 'Edit supplier',
+      subject: 'Suppliers',
+      subjectId: id,
+      summary: details.name,
+      before: { name, kind, contact, phone, email, note },
+      after: details,
+    });
+  }, sameName);
 }
 
 export async function setSupplierOpen(actor: Actor, input: { supplierId: unknown; open: unknown }): Promise<void> {

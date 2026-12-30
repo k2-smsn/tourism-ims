@@ -5,7 +5,7 @@ import { record } from '@/modules/audit';
 import { dropPayment, expectPayment, lockInvoice, settle } from '@/modules/billing';
 import { customersByIds } from '@/modules/customers';
 import { announce } from '@/modules/events';
-import { change, database, isDuplicate, type Queries } from '@/platform/database';
+import { change, database, type Queries } from '@/platform/database';
 import { openFile, readUpload, withStoredFile, type StoredFile } from '@/platform/files';
 import { optional, readChoice, readId, readMoney, readText } from '@/platform/input';
 import { pageOf, type Pages } from '@/platform/lists';
@@ -99,29 +99,22 @@ export async function sendProof(actor: Actor, input: { invoiceId: unknown; amoun
   const amount = readMoney(input.amount, 'amount', 'amount', 100, 100_000_000);
   const reference = readText(input.reference, 'reference', 'reference number', 60);
   const upload = readUpload(input.file, 'file');
-  try {
-    await withStoredFile(upload, (fileKey) =>
-      change(async (tx) => {
-        const invoice = await lockInvoice(tx, invoiceId);
-        if (!(await belongsTo(tx, actor, invoice.customerId))) throw new Refusal('That invoice does not exist.');
-        const [proof] = await tx
-          .insert(proofs)
-          .values({ invoiceId, customerId: invoice.customerId, amount, reference, fileKey, sentBy: actor.name })
-          .returning();
-        if (!proof) throw new Error('The payment was not saved.');
-        await expectPayment(tx, { invoiceId, amount, source: SOURCE, reference: String(proof.id) });
-        record(tx, actor, {
-          action: 'Send payment proof',
-          subject: 'Payments',
-          subjectId: proof.id,
-          summary: `${invoice.title}: ${showMoney(amount)}, reference ${reference}`,
-        });
-      }),
-    );
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('A payment with this reference number was already sent.', 'reference');
-    throw error;
-  }
+  await withStoredFile(upload, (fileKey) => change(async (tx) => {
+    const invoice = await lockInvoice(tx, invoiceId);
+    if (!(await belongsTo(tx, actor, invoice.customerId))) throw new Refusal('That invoice does not exist.');
+    const [proof] = await tx
+      .insert(proofs)
+      .values({ invoiceId, customerId: invoice.customerId, amount, reference, fileKey, sentBy: actor.name })
+      .returning();
+    if (!proof) throw new Error('The payment was not saved.');
+    await expectPayment(tx, { invoiceId, amount, source: SOURCE, reference: String(proof.id) });
+    record(tx, actor, {
+      action: 'Send payment proof',
+      subject: 'Payments',
+      subjectId: proof.id,
+      summary: `${invoice.title}: ${showMoney(amount)}, reference ${reference}`,
+    });
+  }, { payment_proofs_once: ['A payment with this reference number was already sent.', 'reference'] }));
 }
 
 export async function checkProof(actor: Actor, input: { proofId: unknown; decision: unknown; reason: unknown }): Promise<void> {

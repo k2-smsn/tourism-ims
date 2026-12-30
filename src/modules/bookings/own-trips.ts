@@ -4,7 +4,7 @@ import { balanceOf } from '@/modules/billing';
 import { serviceById, type Service } from '@/modules/catalog';
 import { customerOf } from '@/modules/customers';
 import { departuresByIds } from '@/modules/departures';
-import { change, isDuplicate, type Change, type Queries } from '@/platform/database';
+import { change, type Change, type Queries } from '@/platform/database';
 import { optional, readChoice, readId, readLines, readText, readWhole } from '@/platform/input';
 import { showMoney } from '@/platform/money';
 import { Refusal } from '@/platform/refusal';
@@ -69,22 +69,17 @@ export async function requestChange(actor: Actor, input: NewDay & { bookingId: u
   const id = readId(input.bookingId, 'a trip');
   const kind = readChoice(input.kind, ['move', 'cancel'], 'kind', 'change');
   const reason = readText(input.reason, 'reason', 'reason', 300);
-  try {
-    await change(async (tx) => {
-      const booking = await lockOwn(tx, actor, id);
-      const wanted = kind === 'move' ? await wantedDay(tx, booking, input) : { departureId: null, startsOn: null };
-      await tx.insert(requests).values({ bookingId: id, kind, reason, ...wanted });
-      record(tx, actor, {
-        action: kind === 'move' ? 'Ask to move' : 'Ask to cancel',
-        subject: 'Bookings',
-        subjectId: id,
-        summary: await nameOf(tx, booking),
-      });
+  await change(async (tx) => {
+    const booking = await lockOwn(tx, actor, id);
+    const wanted = kind === 'move' ? await wantedDay(tx, booking, input) : { departureId: null, startsOn: null };
+    await tx.insert(requests).values({ bookingId: id, kind, reason, ...wanted });
+    record(tx, actor, {
+      action: kind === 'move' ? 'Ask to move' : 'Ask to cancel',
+      subject: 'Bookings',
+      subjectId: id,
+      summary: await nameOf(tx, booking),
     });
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('A request for this trip is already waiting for an answer.');
-    throw error;
-  }
+  }, { change_requests_one_pending: ['A request for this trip is already waiting for an answer.'] });
 }
 
 // Finds the day somebody asks for. Whether it still has seats is decided when staff answer.

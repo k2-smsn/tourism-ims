@@ -2,7 +2,7 @@ import { asc, eq, ilike, or } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { renameAccount } from '@/modules/identity';
-import { change, database, isDuplicate } from '@/platform/database';
+import { change, database, type Duplicates } from '@/platform/database';
 import { optional, readEmail, readId, readLines, readPersonName, readPhone, readText } from '@/platform/input';
 import { containing, pageOf, type Pages } from '@/platform/lists';
 import { Refusal } from '@/platform/refusal';
@@ -58,56 +58,45 @@ function readDetails(input: Details) {
   return details;
 }
 
-async function withoutDuplicates<Result>(work: () => Promise<Result>): Promise<Result> {
-  try {
-    return await work();
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('Another customer already uses this email.', 'email');
-    throw error;
-  }
-}
+const sameEmail: Duplicates = { customers_email_key: ['Another customer already uses this email.', 'email'] };
 
 // Adds somebody who has no account, such as a person who came to the office.
 export async function addCustomer(actor: Actor, input: Details): Promise<number> {
   requirePermission(actor, 'customers.manage');
   const details = readDetails(input);
-  return withoutDuplicates(() =>
-    change(async (tx) => {
-      const [customer] = await tx.insert(customers).values(details).returning();
-      if (!customer) throw new Error('The customer was not saved.');
-      record(tx, actor, {
-        action: 'Add customer',
-        subject: 'Customers',
-        subjectId: customer.id,
-        summary: `${customer.name} was added`,
-      });
-      return customer.id;
-    }),
-  );
+  return change(async (tx) => {
+    const [customer] = await tx.insert(customers).values(details).returning();
+    if (!customer) throw new Error('The customer was not saved.');
+    record(tx, actor, {
+      action: 'Add customer',
+      subject: 'Customers',
+      subjectId: customer.id,
+      summary: `${customer.name} was added`,
+    });
+    return customer.id;
+  }, sameEmail);
 }
 
 export async function editCustomer(actor: Actor, input: Details & { customerId: unknown }): Promise<void> {
   requirePermission(actor, 'customers.manage');
   const id = readId(input.customerId, 'a customer');
   const details = readDetails(input);
-  await withoutDuplicates(() =>
-    change(async (tx) => {
-      const [customer] = await tx.select().from(customers).where(eq(customers.id, id)).for('update');
-      if (!customer) throw new Refusal('That customer does not exist.');
-      if (customer.accountId && customer.email !== details.email) {
-        throw new Refusal('This customer signs in with their email, so it stays as it is.', 'email');
-      }
-      await tx.update(customers).set(details).where(eq(customers.id, id));
-      if (customer.accountId) await renameAccount(tx, customer.accountId, details.name);
-      record(tx, actor, {
-        action: 'Edit customer',
-        subject: 'Customers',
-        subjectId: id,
-        summary: `The details of ${details.name} were edited`,
-        before: { ...customer, createdAt: null },
-        after: details,
-        hidden: ['address', 'note'],
-      });
-    }),
-  );
+  await change(async (tx) => {
+    const [customer] = await tx.select().from(customers).where(eq(customers.id, id)).for('update');
+    if (!customer) throw new Refusal('That customer does not exist.');
+    if (customer.accountId && customer.email !== details.email) {
+      throw new Refusal('This customer signs in with their email, so it stays as it is.', 'email');
+    }
+    await tx.update(customers).set(details).where(eq(customers.id, id));
+    if (customer.accountId) await renameAccount(tx, customer.accountId, details.name);
+    record(tx, actor, {
+      action: 'Edit customer',
+      subject: 'Customers',
+      subjectId: id,
+      summary: `The details of ${details.name} were edited`,
+      before: { ...customer, createdAt: null },
+      after: details,
+      hidden: ['address', 'note'],
+    });
+  }, sameEmail);
 }

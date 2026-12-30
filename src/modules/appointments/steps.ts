@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
 import { record, type Person } from '@/modules/audit';
 import { customerOf, customersByIds, lockCustomer } from '@/modules/customers';
@@ -6,7 +6,7 @@ import { isAway } from '@/modules/employees';
 import { announce, type Events } from '@/modules/events';
 import { lockStaffMember } from '@/modules/identity';
 import { addDays, clock, momentAt, today, type Day } from '@/platform/clock';
-import { change, isDuplicate, type Change } from '@/platform/database';
+import { change, type Change, type Duplicates } from '@/platform/database';
 import { optional, readDay, readId, readText, readWhole } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
 import { showDate, showHour } from '@/platform/words';
@@ -33,14 +33,8 @@ function readMoment(input: Moment): { day: Day; hour: number } {
 const whenOf = ({ day, hour }: Pick<Appointment, 'day' | 'hour'>) => `${showDate(day)} at ${showHour(hour)}`;
 
 // Two visits at the same hour are refused by the table itself, so it also holds when they come at the same moment.
-async function withFreeHour<Result>(work: () => Promise<Result>): Promise<Result> {
-  try {
-    return await work();
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('There is already an appointment at this hour. Choose another one.', 'hour');
-    throw error;
-  }
-}
+const sameHour = 'There is already an appointment at this hour. Choose another one.';
+const hourTaken: Duplicates = { appointments_staff_free: [sameHour, 'hour'], appointments_customer_free: [sameHour, 'hour'] };
 
 async function nameOf(tx: Change, appointment: Pick<Appointment, 'customerId' | 'day' | 'hour'>): Promise<string> {
   const customer = (await customersByIds(tx, [appointment.customerId])).get(appointment.customerId);
@@ -79,17 +73,12 @@ export async function askForAppointment(actor: Actor, input: Moment & { topic: u
   requirePermission(actor, 'trips.own');
   const moment = readMoment(input);
   const topic = readText(input.topic, 'topic', 'topic', 500);
-  await withFreeHour(() =>
-    change(async (tx) => {
-      const customer = await lockCustomer(tx, (await customerOf(tx, actor)).id);
-      const [open] = await tx
-        .select({ total: count() })
-        .from(appointments)
-        .where(and(eq(appointments.customerId, customer.id), inArray(appointments.status, ['pending', 'confirmed']), gte(appointments.day, today())));
-      if ((open?.total ?? 0) >= MOST_OPEN) throw new Refusal(`You already have ${MOST_OPEN} appointments. Cancel one of them first.`);
-      await add(tx, actor, { customerId: customer.id, ...moment, topic });
-    }),
-  );
+  await change(async (tx) => {
+    const customer = await lockCustomer(tx, (await customerOf(tx, actor)).id);
+    const open = await tx.$count(appointments, and(eq(appointments.customerId, customer.id), inArray(appointments.status, ['pending', 'confirmed']), gte(appointments.day, today())));
+    if (open >= MOST_OPEN) throw new Refusal(`You already have ${MOST_OPEN} appointments. Cancel one of them first.`);
+    await add(tx, actor, { customerId: customer.id, ...moment, topic });
+  }, hourTaken);
 }
 
 // Staff receive the customer themselves, so the appointment is confirmed at once.
@@ -98,13 +87,11 @@ export async function addAppointment(actor: Actor, input: Moment & { customerId:
   const customerId = readId(input.customerId, 'a customer');
   const moment = readMoment(input);
   const topic = readText(input.topic, 'topic', 'topic', 500);
-  await withFreeHour(() =>
-    change(async (tx) => {
-      await lockHost(tx, actor.accountId, moment.day);
-      await lockCustomer(tx, customerId);
-      await tell(tx, actor, await add(tx, actor, { customerId, ...moment, topic, status: 'confirmed', staffId: actor.accountId }), 'confirmed');
-    }),
-  );
+  await change(async (tx) => {
+    await lockHost(tx, actor.accountId, moment.day);
+    await lockCustomer(tx, customerId);
+    await tell(tx, actor, await add(tx, actor, { customerId, ...moment, topic, status: 'confirmed', staffId: actor.accountId }), 'confirmed');
+  }, hourTaken);
 }
 
 // ANSWERING
@@ -113,43 +100,39 @@ export async function addAppointment(actor: Actor, input: Moment & { customerId:
 export async function confirmAppointment(actor: Actor, input: { appointmentId: unknown }): Promise<void> {
   requirePermission(actor, 'appointments.manage');
   const id = readId(input.appointmentId, 'an appointment');
-  await withFreeHour(() =>
-    change(async (tx) => {
-      const [found] = await tx.select().from(appointments).where(eq(appointments.id, id));
-      if (!found) throw new Refusal('That appointment does not exist.');
-      await lockHost(tx, actor.accountId, found.day);
-      const appointment = await lockOpen(tx, id);
-      if (appointment.day !== found.day) throw new Refusal('This appointment was just moved. Please look at it again.');
-      if (appointment.staffId === actor.accountId) throw new Refusal('You already have this appointment.');
-      if (appointment.day < today()) throw new Refusal('This day has passed. Cancel the appointment or move it.');
-      await tx.update(appointments).set({ status: 'confirmed', staffId: actor.accountId }).where(eq(appointments.id, id));
-      record(tx, actor, { action: 'Confirm appointment', subject: 'Appointments', subjectId: id, summary: await nameOf(tx, appointment) });
-      await tell(tx, actor, appointment, appointment.staffId === null ? 'confirmed' : 'taken over');
-    }),
-  );
+  await change(async (tx) => {
+    const [found] = await tx.select().from(appointments).where(eq(appointments.id, id));
+    if (!found) throw new Refusal('That appointment does not exist.');
+    await lockHost(tx, actor.accountId, found.day);
+    const appointment = await lockOpen(tx, id);
+    if (appointment.day !== found.day) throw new Refusal('This appointment was just moved. Please look at it again.');
+    if (appointment.staffId === actor.accountId) throw new Refusal('You already have this appointment.');
+    if (appointment.day < today()) throw new Refusal('This day has passed. Cancel the appointment or move it.');
+    await tx.update(appointments).set({ status: 'confirmed', staffId: actor.accountId }).where(eq(appointments.id, id));
+    record(tx, actor, { action: 'Confirm appointment', subject: 'Appointments', subjectId: id, summary: await nameOf(tx, appointment) });
+    await tell(tx, actor, appointment, appointment.staffId === null ? 'confirmed' : 'taken over');
+  }, hourTaken);
 }
 
 export async function moveAppointment(actor: Actor, input: Moment & { appointmentId: unknown }): Promise<void> {
   requirePermission(actor, 'appointments.manage');
   const id = readId(input.appointmentId, 'an appointment');
   const moment = readMoment(input);
-  await withFreeHour(() =>
-    change(async (tx) => {
-      await lockHost(tx, actor.accountId, moment.day);
-      const appointment = await lockOpen(tx, id);
-      if (appointment.day === moment.day && appointment.hour === moment.hour) throw new Refusal('The appointment is already at this time.', 'hour');
-      await tx.update(appointments).set({ ...moment, moved: true, status: 'confirmed', staffId: actor.accountId }).where(eq(appointments.id, id));
-      record(tx, actor, {
-        action: 'Move appointment',
-        subject: 'Appointments',
-        subjectId: id,
-        summary: await nameOf(tx, { ...appointment, ...moment }),
-        before: { day: appointment.day, hour: appointment.hour },
-        after: { ...moment },
-      });
-      await tell(tx, actor, { ...appointment, ...moment }, 'moved');
-    }),
-  );
+  await change(async (tx) => {
+    await lockHost(tx, actor.accountId, moment.day);
+    const appointment = await lockOpen(tx, id);
+    if (appointment.day === moment.day && appointment.hour === moment.hour) throw new Refusal('The appointment is already at this time.', 'hour');
+    await tx.update(appointments).set({ ...moment, moved: true, status: 'confirmed', staffId: actor.accountId }).where(eq(appointments.id, id));
+    record(tx, actor, {
+      action: 'Move appointment',
+      subject: 'Appointments',
+      subjectId: id,
+      summary: await nameOf(tx, { ...appointment, ...moment }),
+      before: { day: appointment.day, hour: appointment.hour },
+      after: { ...moment },
+    });
+    await tell(tx, actor, { ...appointment, ...moment }, 'moved');
+  }, hourTaken);
 }
 
 // Customers cancel their own, and may leave out the reason. Staff have to give one, because the customer reads it.

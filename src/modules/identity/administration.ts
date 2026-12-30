@@ -2,7 +2,7 @@ import { and, asc, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
 import { requirePermission, roleNames, ROLES, STAFF_ROLES, type Actor, type Role } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { announce } from '@/modules/events';
-import { change, database, isDuplicate, type Change } from '@/platform/database';
+import { change, database, type Change } from '@/platform/database';
 import { readChoice, readEmail, readId, readPersonName } from '@/platform/input';
 import { containing, pageOf, type Pages } from '@/platform/lists';
 import { Refusal } from '@/platform/refusal';
@@ -75,22 +75,17 @@ export async function inviteStaff(actor: Actor, input: { name: unknown; email: u
 }
 
 async function saveInvitation(actor: Parameters<typeof record>[1], person: { name: string; email: string; role: Role }) {
-  try {
-    return await change(async (tx) => {
-      const [account] = await tx.insert(accounts).values({ ...person, status: 'invited' }).returning();
-      if (!account) throw new Error('The account was not saved.');
-      record(tx, actor, {
-        action: 'Invite',
-        subject: 'Accounts',
-        subjectId: account.id,
-        summary: `${account.name} was invited as ${roleNames[account.role]}`,
-      });
-      return { accountId: account.id, mail: await savePasswordLink(tx, account) };
+  return change(async (tx) => {
+    const [account] = await tx.insert(accounts).values({ ...person, status: 'invited' }).returning();
+    if (!account) throw new Error('The account was not saved.');
+    record(tx, actor, {
+      action: 'Invite',
+      subject: 'Accounts',
+      subjectId: account.id,
+      summary: `${account.name} was invited as ${roleNames[account.role]}`,
     });
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('Another account already uses this email.', 'email');
-    throw error;
-  }
+    return { accountId: account.id, mail: await savePasswordLink(tx, account) };
+  }, { accounts_email_key: ['Another account already uses this email.', 'email'] });
 }
 
 // Makes the very first account of an empty system and returns the text of its email.

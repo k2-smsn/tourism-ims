@@ -69,20 +69,20 @@ export async function closeDatabase(): Promise<void> {
 const DEADLOCK = '40P01';
 const UNIQUE_VIOLATION = '23505';
 
-function postgresCode(error: unknown): string | undefined {
-  const cause = error instanceof Error && error.cause ? error.cause : error;
-  return (cause as { code?: string } | undefined)?.code;
-}
+// What a person reads when something is there already. Each message, with the field it is about, belongs to one rule of a
+// table and is found by the name of that rule. A rule without a message here is a fault of the system.
+export type Duplicates = Record<string, [message: string, field?: string]>;
 
-export function isDuplicate(error: unknown): boolean {
-  return postgresCode(error) === UNIQUE_VIOLATION;
+function whatPostgresSaid(error: unknown): { code?: string; constraint?: string } {
+  const cause = error instanceof Error && error.cause ? error.cause : error;
+  return (cause as { code?: string; constraint?: string } | undefined) ?? {};
 }
 
 // What went wrong, without the values. The original error repeats them, and a passport number does not belong in a log.
 class FailedQuery extends Error {
   readonly code: string | undefined;
   constructor(error: DrizzleQueryError) {
-    const code = postgresCode(error);
+    const { code } = whatPostgresSaid(error);
     // Codes that begin with 22 are about a value that is wrong in itself, and PostgreSQL repeats it in the message.
     const reason = code?.startsWith('22') ? `A value was refused with code ${code}.` : (error.cause?.message ?? 'The query failed.');
     super(`${reason} The query was: ${error.query}`);
@@ -113,9 +113,9 @@ function hidingValues<Database extends NodePgDatabase>(all: Database): Database 
 
 // Runs a group of changes as one unit: all of them are saved, or none.
 // Lock a record first and then read what the decision depends on, because a value read before the lock may be old.
-export async function change<Result>(work: (tx: Change) => Promise<Result>): Promise<Result> {
+export async function change<Result>(work: (tx: Change) => Promise<Result>, duplicates: Duplicates = {}): Promise<Result> {
   const afterwards: (() => Promise<unknown>)[] = [];
-  const result = await save(work, afterwards);
+  const result = await save(work, afterwards, duplicates);
   for (const step of afterwards) {
     try {
       await step();
@@ -126,7 +126,7 @@ export async function change<Result>(work: (tx: Change) => Promise<Result>): Pro
   return result;
 }
 
-async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (() => Promise<unknown>)[]): Promise<Result> {
+async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (() => Promise<unknown>)[], duplicates: Duplicates): Promise<Result> {
   if (changing.getStore()) throw new Error('A change cannot start inside another one.');
   try {
     return await changing.run(true, () => connection().transaction(async (transaction) => {
@@ -140,9 +140,10 @@ async function save<Result>(work: (tx: Change) => Promise<Result>, afterwards: (
       return result;
     }));
   } catch (error) {
-    if (postgresCode(error) === DEADLOCK) {
-      throw new Refusal('Someone else changed this at the same moment. Please try again.');
-    }
+    const { code, constraint = '' } = whatPostgresSaid(error);
+    if (code === DEADLOCK) throw new Refusal('Someone else changed this at the same moment. Please try again.');
+    const known = code === UNIQUE_VIOLATION && duplicates[constraint];
+    if (known) throw new Refusal(...known);
     throw withoutValues(error);
   }
 }

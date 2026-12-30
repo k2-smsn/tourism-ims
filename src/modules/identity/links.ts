@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { announce } from '@/modules/events';
 import { record } from '@/modules/audit';
-import { change, database, isDuplicate, type Change } from '@/platform/database';
+import { change, database, type Change } from '@/platform/database';
 import { environment } from '@/platform/environment';
 import { readEmail, readPersonName } from '@/platform/input';
 import { sendMail, type Mail } from '@/platform/mail';
@@ -166,24 +166,19 @@ export async function finishSignUp(
     throw new Refusal('Please allow Islaya to use your details to prepare your trips.', 'agreed');
   }
   if (!(await hasSeal(input.link))) throw new Refusal(expired);
-  try {
-    return await change(async (tx) => {
-      const { email } = await takeLink(tx, 'sign_up', input.link);
-      const passwordHash = await hashPassword(password);
-      const [account] = await tx
-        .insert(accounts)
-        .values({ email, name, role: 'customer', status: 'active', passwordHash })
-        .returning();
-      if (!account) throw new Error('The account was not saved.');
-      const who = { accountId: account.id, name, role: 'customer', address: visitor.address };
-      record(tx, who, { action: 'Sign up', subject: 'Accounts', subjectId: account.id, summary: `${name} made an account` });
-      await announce(tx, who, 'customer signed up', { accountId: account.id, name, email });
-      return openSession(tx, account, visitor.address);
-    });
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal('This email already has an account. Sign in instead.');
-    throw error;
-  }
+  return change(async (tx) => {
+    const { email } = await takeLink(tx, 'sign_up', input.link);
+    const passwordHash = await hashPassword(password);
+    const [account] = await tx
+      .insert(accounts)
+      .values({ email, name, role: 'customer', status: 'active', passwordHash })
+      .returning();
+    if (!account) throw new Error('The account was not saved.');
+    const who = { accountId: account.id, name, role: 'customer', address: visitor.address };
+    record(tx, who, { action: 'Sign up', subject: 'Accounts', subjectId: account.id, summary: `${name} made an account` });
+    await announce(tx, who, 'customer signed up', { accountId: account.id, name, email });
+    return openSession(tx, account, visitor.address);
+  }, { accounts_email_key: ['This email already has an account. Sign in instead.'] });
 }
 
 // Sets the first password of an invited person, or a new one for somebody who forgot it. It does not sign in, and it

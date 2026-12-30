@@ -2,7 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { announce } from '@/modules/events';
-import { change, database, isDuplicate, type Change } from '@/platform/database';
+import { change, database, type Change, type Duplicates } from '@/platform/database';
 import { readChoice, readId, readLines, readMoney, readText, readWhole } from '@/platform/input';
 import { Refusal } from '@/platform/refusal';
 import {
@@ -63,24 +63,19 @@ function readDetails(input: Details, kind: ServiceKind) {
   };
 }
 
-const sameName = 'Another service already has this name.';
+const sameName: Duplicates = { services_name_key: ['Another service already has this name.', 'name'] };
 
 // A new service is hidden until it is published, so it can be prepared first.
 export async function addService(actor: Actor, input: Details & { kind: unknown }): Promise<number> {
   requirePermission(actor, 'catalog.manage');
   const kind = readChoice(input.kind, SERVICE_KINDS, 'kind', 'kind');
   const details = readDetails(input, kind);
-  try {
-    return await change(async (tx) => {
-      const [service] = await tx.insert(services).values({ ...details, kind, published: false }).returning();
-      if (!service) throw new Error('The service was not saved.');
-      record(tx, actor, { action: 'Add service', subject: 'Services', subjectId: service.id, summary: `${service.name} was added` });
-      return service.id;
-    });
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal(sameName, 'name');
-    throw error;
-  }
+  return change(async (tx) => {
+    const [service] = await tx.insert(services).values({ ...details, kind, published: false }).returning();
+    if (!service) throw new Error('The service was not saved.');
+    record(tx, actor, { action: 'Add service', subject: 'Services', subjectId: service.id, summary: `${service.name} was added` });
+    return service.id;
+  }, sameName);
 }
 
 async function lockService(tx: Change, id: number): Promise<Service> {
@@ -93,26 +88,21 @@ async function lockService(tx: Change, id: number): Promise<Service> {
 export async function editService(actor: Actor, input: Details & { serviceId: unknown }): Promise<void> {
   requirePermission(actor, 'catalog.manage');
   const id = readId(input.serviceId, 'a service');
-  try {
-    await change(async (tx) => {
-      const service = await lockService(tx, id);
-      const details = readDetails(input, service.kind);
-      await tx.update(services).set(details).where(eq(services.id, id));
-      const flat = ({ documents, ...rest }: typeof details) => ({ ...rest, documents: documents.join(', ') });
-      record(tx, actor, {
-        action: 'Edit service',
-        subject: 'Services',
-        subjectId: id,
-        summary: `${details.name} was edited`,
-        before: flat(service),
-        after: flat(details),
-      });
-      await announce(tx, actor, 'offer changed', {});
+  await change(async (tx) => {
+    const service = await lockService(tx, id);
+    const details = readDetails(input, service.kind);
+    await tx.update(services).set(details).where(eq(services.id, id));
+    const flat = ({ documents, ...rest }: typeof details) => ({ ...rest, documents: documents.join(', ') });
+    record(tx, actor, {
+      action: 'Edit service',
+      subject: 'Services',
+      subjectId: id,
+      summary: `${details.name} was edited`,
+      before: flat(service),
+      after: flat(details),
     });
-  } catch (error) {
-    if (isDuplicate(error)) throw new Refusal(sameName, 'name');
-    throw error;
-  }
+    await announce(tx, actor, 'offer changed', {});
+  }, sameName);
 }
 
 export async function publishService(actor: Actor, input: { serviceId: unknown; published: unknown }): Promise<void> {

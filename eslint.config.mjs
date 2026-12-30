@@ -8,9 +8,16 @@ const besideSystem = {
 };
 const pages = { group: ['@/app/*', 'next', 'next/*', 'react', 'react-dom'], message: 'Rules do not depend on pages.' };
 const outside = { group: ['../*'], message: 'Leave this folder only with an address that starts with @, so the borders are checked.' };
-const tables = {
-  group: ['@/platform/database', '@/modules/audit', '@/modules/events', '@/modules/files'],
-  message: 'A page asks a module. Without a database, it cannot call the functions that modules keep for each other.',
+const internal = {
+  group: ['@/modules/audit', '@/modules/events', '@/modules/files'],
+  message: 'A page asks the module that owns the record.',
+};
+// Everything else of the platform, such as the database or the storage, is refused to pages. Without a database, they
+// cannot call the functions that modules keep for each other.
+const pageTools = ['clock', 'environment', 'examples', 'money', 'refusal', 'words'];
+const platform = {
+  group: ['@/platform/*', ...pageTools.map((name) => `!@/platform/${name}`)],
+  message: 'A page asks a module, and the module uses the platform.',
 };
 const links = { group: ['next/link'], message: 'Use the link of @/ui/link, which does not fetch every page ahead.' };
 const modules = { group: ['**/modules/*'], message: 'This layer knows no business rules.' };
@@ -22,7 +29,7 @@ const rules = [
   ...next,
   ...typescript,
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },
-  { files: ['src/app/**'], rules: refuse(insideModule, tables, links) },
+  { files: ['src/app/**'], rules: refuse(insideModule, internal, platform, links) },
   { files: ['tools/**'], rules: refuse(besideSystem) },
   { files: ['src/modules/**'], rules: refuse(insideModule, pages, outside) },
   { files: ['src/jobs/**'], rules: refuse(besideSystem, pages, outside) },

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { bigint, boolean, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
@@ -33,8 +33,8 @@ export async function listSuppliers(actor: Actor, filter: { search?: string; pag
   requirePermission(actor, 'suppliers.view');
   const like = filter.search ? containing(filter.search) : undefined;
   const where = like ? or(ilike(suppliers.name, like), ilike(suppliers.contact, like)) : undefined;
-  const [found] = await database().select({ total: count() }).from(suppliers).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await database().$count(suppliers, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await database().select().from(suppliers).where(where).orderBy(desc(suppliers.active), asc(suppliers.name)).limit(limit).offset(offset);
   return { ...place, suppliers: rows };
 }

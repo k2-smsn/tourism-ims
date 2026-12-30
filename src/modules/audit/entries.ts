@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import type { Queries } from '@/platform/database';
 import { containing, pageOf, type Pages } from '@/platform/lists';
 import { auditEntries } from './tables';
@@ -32,8 +32,8 @@ export async function readEntries(
     conditions.push(or(ilike(auditEntries.summary, text), ilike(auditEntries.person, text), ilike(auditEntries.action, text)));
   }
   const where = and(...conditions);
-  const [found] = await from.select({ total: count() }).from(auditEntries).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(auditEntries, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await from.select().from(auditEntries).where(where).orderBy(desc(auditEntries.id)).limit(limit).offset(offset);
   const subjects = await from.select({ subject: auditEntries.subject }).from(auditEntries).groupBy(auditEntries.subject).orderBy(auditEntries.subject);
   return {

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { customerOf, customersByIds, type Customer } from '@/modules/customers';
 import { accountNames } from '@/modules/identity';
@@ -36,8 +36,8 @@ export async function listAppointments(actor: Actor, filter: { show?: string; pa
     past: inArray(appointments.status, ['completed', 'cancelled']),
   };
   const where = shown[Object.hasOwn(shown, filter.show ?? '') ? (filter.show ?? '') : 'coming'];
-  const [found] = await from.select({ total: count() }).from(appointments).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(appointments, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const order = past ? [desc(appointments.day), desc(appointments.hour)] : [asc(appointments.day), asc(appointments.hour)];
   const rows = await from.select().from(appointments).where(where).orderBy(...order, asc(appointments.id)).limit(limit).offset(offset);
   return { ...place, appointments: await withNames(rows) };
@@ -65,6 +65,5 @@ export async function listOwnAppointments(actor: Actor): Promise<{ coming: Appoi
 }
 
 export async function waitingAppointments(from: Queries): Promise<number> {
-  const [found] = await from.select({ total: count() }).from(appointments).where(eq(appointments.status, 'pending'));
-  return found?.total ?? 0;
+  return from.$count(appointments, eq(appointments.status, 'pending'));
 }

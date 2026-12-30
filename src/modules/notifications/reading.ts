@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { requirePermission, STAFF_ROLES, type Actor, type Permission, type Role } from '@/modules/access';
 import { waitingAppointments } from '@/modules/appointments';
 import { record } from '@/modules/audit';
@@ -25,19 +25,15 @@ export type MessageView = Pick<Notification, 'id' | 'title' | 'text' | 'path' | 
 export async function listMessages(actor: Actor, filter: { page?: number }): Promise<Pages & { messages: MessageView[]; unread: number }> {
   const from = database();
   const own = eq(notifications.accountId, actor.accountId);
-  const [found] = await from.select({ total: count() }).from(notifications).where(own);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(notifications, own);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const { id, title, text, path, readAt, createdAt } = notifications;
   const messages = await from.select({ id, title, text, path, readAt, createdAt }).from(notifications).where(own).orderBy(desc(id)).limit(limit).offset(offset);
   return { ...place, messages, unread: await unreadOf(from, actor) };
 }
 
 async function unreadOf(from: Queries, actor: Actor): Promise<number> {
-  const [found] = await from
-    .select({ total: count() })
-    .from(notifications)
-    .where(and(eq(notifications.accountId, actor.accountId), isNull(notifications.readAt)));
-  return found?.total ?? 0;
+  return from.$count(notifications, and(eq(notifications.accountId, actor.accountId), isNull(notifications.readAt)));
 }
 
 // Marks one message as read, and gives the page that it is about.

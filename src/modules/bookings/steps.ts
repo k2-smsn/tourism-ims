@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { record, type Person } from '@/modules/audit';
 import { addFee, balanceOf, cancelInvoice, lockInvoice, moveInvoice, openInvoice } from '@/modules/billing';
 import { serviceById, type Service } from '@/modules/catalog';
@@ -41,11 +41,8 @@ export interface NewBooking {
 export async function createBooking(tx: Change, who: Person, input: NewBooking): Promise<number> {
   const { service, people, amount, note } = input;
   const customer = await lockCustomer(tx, input.customerId);
-  const [unpaid] = await tx
-    .select({ total: count() })
-    .from(bookings)
-    .where(and(eq(bookings.customerId, customer.id), eq(bookings.status, 'pending')));
-  if ((unpaid?.total ?? 0) >= MOST_UNPAID) {
+  const unpaid = await tx.$count(bookings, and(eq(bookings.customerId, customer.id), eq(bookings.status, 'pending')));
+  if (unpaid >= MOST_UNPAID) {
     throw new Refusal(`${MOST_UNPAID} bookings are still waiting for their first payment. Pay or cancel one of them first.`);
   }
   const { startsOn, endsOn } = await placeOf(tx, service, input);

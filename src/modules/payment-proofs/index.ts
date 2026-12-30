@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { bigint, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
@@ -46,16 +46,15 @@ export async function listProofs(actor: Actor, filter: { status?: string; page?:
   requirePermission(actor, 'payments.view');
   const from = database();
   const where = inArray(proofs.status, PROOF_STATUSES.filter((status) => status === (filter.status || 'pending')));
-  const [found] = await from.select({ total: count() }).from(proofs).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(proofs, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await from.select().from(proofs).where(where).orderBy(desc(proofs.id)).limit(limit).offset(offset);
   const customers = await customersByIds(from, rows.map((row) => row.customerId));
   return { ...place, proofs: rows.map((row) => ({ ...shown(row), customer: customers.get(row.customerId)?.name ?? '' })) };
 }
 
 export async function waitingProofs(from: Queries): Promise<number> {
-  const [found] = await from.select({ total: count() }).from(proofs).where(eq(proofs.status, 'pending'));
-  return found?.total ?? 0;
+  return from.$count(proofs, eq(proofs.status, 'pending'));
 }
 
 // The key of every file that a proof points to.

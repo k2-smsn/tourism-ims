@@ -1,4 +1,4 @@
-import { asc, count, eq, ilike, or } from 'drizzle-orm';
+import { asc, eq, ilike, or } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { renameAccount } from '@/modules/identity';
@@ -18,8 +18,8 @@ export async function listCustomers(
   requirePermission(actor, 'customers.view');
   const text = filter.search ? containing(filter.search) : null;
   const where = text ? or(ilike(customers.name, text), ilike(customers.email, text), ilike(customers.phone, text)) : undefined;
-  const [found] = await database().select({ total: count() }).from(customers).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await database().$count(customers, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await database()
     .select()
     .from(customers)

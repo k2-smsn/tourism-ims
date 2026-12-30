@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, inArray, lt, lte, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, lt, lte, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { servicesByIds, type Service } from '@/modules/catalog';
 import { customerOf, customersByIds, ofCustomerNamed, type Customer } from '@/modules/customers';
@@ -44,8 +44,8 @@ export async function listQuotations(
     filter.state ? inState(filter.state) : undefined,
     filter.search ? ofCustomerNamed(from, quotations.customerId, filter.search) : undefined,
   );
-  const [found] = await from.select({ total: count() }).from(quotations).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(quotations, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await from.select().from(quotations).where(where).orderBy(desc(quotations.id)).limit(limit).offset(offset);
   return { ...place, quotations: await withDetails(rows) };
 }
@@ -71,8 +71,7 @@ export async function findOwnQuotation(actor: Actor, quotationId: unknown): Prom
 }
 
 export async function waitingQuotations(from: Queries): Promise<number> {
-  const [found] = await from.select({ total: count() }).from(quotations).where(inState('requested'));
-  return found?.total ?? 0;
+  return from.$count(quotations, inState('requested'));
 }
 
 export async function quotationsAskedBetween(from: Queries, first: Day, last: Day): Promise<{ asked: number; accepted: number }> {

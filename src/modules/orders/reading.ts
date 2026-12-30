@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { bookingsByIds, type BookingView } from '@/modules/bookings';
 import { accountNames, staffMembers } from '@/modules/identity';
@@ -62,8 +62,8 @@ export async function listOrders(actor: Actor, filter: { show?: string; page?: n
   };
   const show = filter.show ?? 'active';
   const where = and(visibleTo(actor), Object.hasOwn(shown, show) ? shown[show] : sql`false`);
-  const [found] = await from.select({ total: count() }).from(orders).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(orders, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   // The order with the most urgent open task comes first.
   const nextDue = sql`(SELECT min(due_on) FROM order_tasks WHERE order_id = ${orders.id} AND status = 'to_do') ASC NULLS LAST`;
   const rows = await from.select().from(orders).where(where).orderBy(nextDue, asc(orders.id)).limit(limit).offset(offset);
@@ -96,6 +96,5 @@ export async function ordersOfBookings(from: Queries, bookingIds: number[]): Pro
 
 // Orders that nobody works on yet.
 export async function waitingOrders(from: Queries): Promise<number> {
-  const [found] = await from.select({ total: count() }).from(orders).where(and(eq(orders.status, 'open'), isNull(orders.assignedTo)));
-  return found?.total ?? 0;
+  return from.$count(orders, and(eq(orders.status, 'open'), isNull(orders.assignedTo)));
 }

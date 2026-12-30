@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { databaseSettings } from './database-address';
 import { Refusal } from './refusal';
 
-export type Queries = Pick<NodePgDatabase, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
+export type Queries = Pick<NodePgDatabase, 'select' | '$count' | 'insert' | 'update' | 'delete' | 'execute'>;
 
 export interface Change extends Queries {
   // Adds a last step to the change. It runs after the work and before anything is saved.

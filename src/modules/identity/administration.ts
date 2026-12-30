@@ -1,4 +1,4 @@
-import { and, asc, count, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
 import { requirePermission, roleNames, ROLES, STAFF_ROLES, type Actor, type Role } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { announce } from '@/modules/events';
@@ -44,8 +44,8 @@ export async function listAccounts(
     conditions.push(or(ilike(accounts.name, text), ilike(accounts.email, text)));
   }
   const where = and(...conditions);
-  const [found] = await database().select({ total: count() }).from(accounts).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await database().$count(accounts, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await database()
     .select(shown)
     .from(accounts)

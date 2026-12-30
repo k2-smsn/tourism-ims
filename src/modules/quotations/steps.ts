@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { requireOneOf, requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { createBooking } from '@/modules/bookings';
@@ -45,11 +45,8 @@ async function ask(tx: Change, actor: Actor, customerId: number, wanted: ReturnT
   const service = await serviceById(tx, wanted.serviceId);
   if (!service.published || service.kind !== 'on_request') throw new Refusal('That trip does not need a quotation.');
   await lockCustomer(tx, customerId);
-  const [waiting] = await tx
-    .select({ total: count() })
-    .from(quotations)
-    .where(and(eq(quotations.customerId, customerId), eq(quotations.status, 'requested')));
-  if ((waiting?.total ?? 0) >= MOST_WAITING) throw new Refusal(`${MOST_WAITING} requests are already waiting for an answer.`);
+  const waiting = await tx.$count(quotations, and(eq(quotations.customerId, customerId), eq(quotations.status, 'requested')));
+  if (waiting >= MOST_WAITING) throw new Refusal(`${MOST_WAITING} requests are already waiting for an answer.`);
   const [quotation] = await tx.insert(quotations).values({ customerId, ...wanted }).returning();
   if (!quotation) throw new Error('The quotation was not saved.');
   record(tx, actor, { action: 'Ask for quotation', subject: 'Quotations', subjectId: quotation.id, summary: await nameOf(tx, quotation) });

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, ilike, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, ilike, or, type SQL } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { customerOf, customersByIds, ofCustomerNamed } from '@/modules/customers';
@@ -42,8 +42,8 @@ export async function listInvoices(
     conditions.push(or(ilike(invoices.title, containing(filter.search)), ofCustomerNamed(from, invoices.customerId, filter.search)));
   }
   const where = and(...conditions);
-  const [found] = await from.select({ total: count() }).from(invoices).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(invoices, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await from.select().from(invoices).where(where).orderBy(desc(invoices.id)).limit(limit).offset(offset);
   return { ...place, invoices: await withBalances(from, rows) };
 }
@@ -58,8 +58,7 @@ async function withBalances(from: Queries, rows: Invoice[]): Promise<InvoiceRow[
 }
 
 export async function waitingRefunds(from: Queries): Promise<number> {
-  const [found] = await from.select({ total: count() }).from(refunds).where(eq(refunds.status, 'pending'));
-  return found?.total ?? 0;
+  return from.$count(refunds, eq(refunds.status, 'pending'));
 }
 
 async function readInvoice(from: Queries, id: number): Promise<InvoiceView | null> {

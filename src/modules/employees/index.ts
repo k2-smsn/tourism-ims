@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { bigint, date, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
@@ -59,8 +59,7 @@ export async function listOwnLeave(actor: Actor): Promise<Leave[]> {
 }
 
 export async function waitingLeave(from: Queries): Promise<number> {
-  const [found] = await from.select({ total: count() }).from(leaves).where(eq(leaves.status, 'pending'));
-  return found?.total ?? 0;
+  return from.$count(leaves, eq(leaves.status, 'pending'));
 }
 
 // Used by the modules that give work to somebody.

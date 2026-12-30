@@ -1,4 +1,4 @@
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { requirePermission, type Actor } from '@/modules/access';
 import { record } from '@/modules/audit';
 import { announce } from '@/modules/events';
@@ -81,8 +81,8 @@ export async function addTraveler(actor: Actor, input: Details & { bookingId: un
   await change(async (tx) => {
     const trip = await lockTrip(tx, actor, bookingId);
     requireFittingPassport(trip, details);
-    const [listed] = await tx.select({ total: count() }).from(travelers).where(eq(travelers.bookingId, bookingId));
-    if ((listed?.total ?? 0) >= trip.people) throw new Refusal('Everybody on this booking is listed already.');
+    const listed = await tx.$count(travelers, eq(travelers.bookingId, bookingId));
+    if (listed >= trip.people) throw new Refusal('Everybody on this booking is listed already.');
     await tx.insert(travelers).values({ bookingId, ...details });
     record(tx, actor, { action: 'Add traveler', subject: 'Bookings', subjectId: bookingId, summary: `Booking ${bookingId}: ${details.name}` });
   });

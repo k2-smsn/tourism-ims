@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, lt, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, lt, lte, or, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { requirePermission, type Actor } from '@/modules/access';
 import { balancesOf, type Balance } from '@/modules/billing';
@@ -48,8 +48,8 @@ export async function listBookings(
     conditions.push(or(eq(bookings.id, number), ofCustomerNamed(from, bookings.customerId, filter.search)));
   }
   const where = and(...conditions);
-  const [found] = await from.select({ total: count() }).from(bookings).where(where);
-  const { limit, offset, ...place } = pageOf(found?.total ?? 0, filter.page);
+  const total = await from.$count(bookings, where);
+  const { limit, offset, ...place } = pageOf(total, filter.page);
   const rows = await from.select().from(bookings).where(where).orderBy(desc(bookings.id)).limit(limit).offset(offset);
   return { ...place, bookings: await withDetails(from, rows) };
 }
@@ -109,8 +109,7 @@ export async function bookingsOfDepartures(from: Queries, departureIds: number[]
 }
 
 export async function waitingRequests(from: Queries): Promise<number> {
-  const [found] = await from.select({ total: count() }).from(requests).where(eq(requests.status, 'pending'));
-  return found?.total ?? 0;
+  return from.$count(requests, eq(requests.status, 'pending'));
 }
 
 // Says in a query that a record belongs to a trip that was over on a day, or cancelled by then.
